@@ -4,7 +4,7 @@ const ui = {
   S: null, speed: 0, last: 1, page: 'map', sel: null, plan: null, dirty: true,
   sort: { routes: ['profit', -1], fleet: ['reg', 1], shop: 'seats', ideal: 'profit' }, filter: { cat: 'all', range: 0, q: '', ideal: false, at: '' }, shopTab: 'new', more: {}, toasts: [], seen: 0, cache: {},
   view: {}, moments: [], shown: 0, pick: 'a21n', tab: 'missions',
-  prefs: Object.assign({ night: true, sound: true, globe: true, rivals: false, cards: true }, JSON.parse(localStorage.getItem('airline-manager-prefs') || '{}')),
+  prefs: Object.assign({ night: true, sound: true, globe: true, rivals: false, cards: true, ask: true }, JSON.parse(localStorage.getItem('airline-manager-prefs') || '{}')),
 };
 const act = {}, input = {}, dockView = {}, pageView = {};     // filled in by dock.js, pages.js and main.js
 const AP = Sim.AP, TYPE = Sim.TYPE;

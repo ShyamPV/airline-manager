@@ -20,10 +20,10 @@ act.type = d => { const t = TYPE[d.id]; ui.buy = { cfg: Sim.defaultCfg(t), base:
   if (ui.page === 'shop' && ui.filter.ideal) { const I = idealFor(ui.S), o = I.list.find(q => q.type === t); if (o) Object.assign(ui.buy, { cfg: { ...o.cfg }, base: I.hub }); }
   select({ kind: 'type', id: d.id }, true);
 };
-act.ref = d => { const r = JSON.parse(d.ref || 'null'); if (!r) return; if (r.city) act.city({ id: r.city }); else if (r.route && Sim.routeById(ui.S, r.route)) act.route({ id: r.route }); else if (r.plane && Sim.planeById(ui.S, r.plane)) act.plane({ id: r.plane }); };
+act.ref = d => { const r = JSON.parse(d.ref || 'null'); if (!r) return; if (r.world) act.event({ id: r.world }); else if (r.city) act.city({ id: r.city }); else if (r.route && Sim.routeById(ui.S, r.route)) act.route({ id: r.route }); else if (r.plane && Sim.planeById(ui.S, r.plane)) act.plane({ id: r.plane }); };
 
 // ---------- passengers or cargo ----------
-const marketStamp = S => [Math.floor(S.t / 168), S.routes.length, S.planes.length, S.frt.id, S.econ.id, S.events.map(e => e.city + e.id).join('.'), Object.values(S.hubs).map(h => h.gates).join('')].join();
+const marketStamp = S => [Math.floor(S.t / 168), S.routes.length, S.planes.length, S.frt.id, S.econ.id, S.events.map(e => e.city + e.id).join('.'), S.world.filter(e => !e.path).map(e => e.n).join('.'), Object.values(S.hubs).map(h => h.gates).join('')].join();
 // Every aircraft that could fly between two cities, by what it makes with passengers and with cargo
 const sides = (S, a, b) => cached('sides', [a, b, marketStamp(S)].join(), () => ({ pax: Sim.adviseTypes(S, a, b, null, undefined, 'pax'), cargo: Sim.adviseTypes(S, a, b, null, undefined, 'cargo') }));
 const inReach = (S, a, b, list) => { const fee = Sim.findRoute(S, a, b) ? 0 : Sim.routeCost(S, a, b); return list.find(o => o.lease.deposit + fee <= S.cash) || list[0]; };
@@ -86,6 +86,7 @@ dockView.city = (S, code) => {
   const aware = Sim.awareAt(S, code), trip = o && facts([['Distance from ' + esc(city(from)), km(o.d)], ['Travellers a week, each way', num(Sim.market(from, code).total), 'Everyone who flies between these two cities, on any airline.'], ['Rivals on the route', Sim.rivalsOn(S, from, code).map(v => esc(v.v.name)).join(', ') || 'None']]);
   let h = dockHead(esc(A.city), `${esc(A.country)} · ${code}${hub ? ' · Your hub' : ''}`);
   if (ev) h += eventNote(S, ev, '');
+  h += cityWorld(S, code).map(e => worldNote(S, e, [code])).join('');
   if (inv) h += `<p class="note">${icon('gift')}<span><b>${money(inv.bonus)} welcome bonus</b> if you open a route here before ${when(S, inv.until)}.</span></p>`;
   if (!hub) {
     h += offers.length > 1 ? `<section><h3>Fly here from</h3>${hubPicker(S, offers, o)}${goButton(o, code, `Plan a route from ${esc(city(from))}`)}${trip}</section>` : `<section>${trip}${goButton(o, code, 'Plan a route here')}</section>`;
@@ -233,6 +234,7 @@ dockView.route = (S, id) => {
   const on = Sim.planesOn(S, id), as = Sim.assignsOf(S, id), f = as.length ? Sim.forecast(S, r, as) : null, riv = Sim.rivalsOn(S, r.a, r.b), wait = S.orders.filter(o => o.route === id);
   let h = dockHead(`${esc(city(r.a))} to ${esc(city(r.b))}`, `${codes(r.a, r.b)} · ${km(Sim.dist(r.a, r.b))} · since ${when(S, r.opened)}`, (Sim.grade(S, r) ? gradeTag(Sim.grade(S, r), 1) : '') + pin('route', id, `${city(r.a)} to ${city(r.b)}`));
   for (const c of [r.a, r.b]) { const e = S.events.find(q => q.city === c); if (e) h += eventNote(S, e, ` in ${esc(city(c))}`); }
+  h += routeWorld(S, r).map(e => worldNote(S, e, [r.a, r.b])).join('');
   h += swapBox(S, r);
   if (r.last && r.last.flights) h += `<section><h3>Last week</h3><p class="big ${cls(r.last.profit)}">${money(r.last.profit, true)}</p>${bars(r.hist)}${facts([r.last.seats > 0 && ['Passengers', num(r.last.pax)], r.last.seats > 0 && ['Seats sold', pct(r.last.pax / r.last.seats)], ['Cargo', `${num(r.last.tonnes)} t`], ['Revenue', money(r.last.rev)], ['Flight costs', money(r.last.cost)], r.last.lease > 0 && ['Aircraft leases', money(r.last.lease)]])}</section>`;
   h += `<section><h3>Aircraft</h3>${on.length || wait.length ? `<ul class="list plain">${on.map(({ p, n }) => `<li><button type="button" class="link" data-do="plane" data-id="${p.id}"><b>${p.reg}</b><small>${sideTag(sideOf(TYPE[p.type], p.cfg))}${esc(TYPE[p.type].name)}</small></button><span class="rt">${pin('plane', p.id, p.reg)}${stepper('trips', { p: p.id, r: id }, n, Sim.room(S, p, r).n || n, 'trips')}</span></li>`).join('')}${wait.map(o => `<li><span><b>${esc(TYPE[o.type].name)}</b><small>arrives ${inDays(S, o.eta)}</small></span><span>${o.trips} trips</span></li>`).join('')}</ul><p class="mute">Round trips a week.</p>` : '<p class="mute">No aircraft fly this route yet, so it earns nothing.</p>'}${btn('Add aircraft', 'plan', { a: r.a, b: r.b }, { cls: on.length ? 'wide' : 'main wide', icon: 'plus' })}</section>`;
@@ -257,11 +259,12 @@ act.trips = d => attempt(Sim.assign(ui.S, +d.p, +d.r, +d.v));
 act.closeroute = d => { const r = Sim.routeById(ui.S, +d.id); confirmBox(`Close ${esc(city(r.a))} to ${esc(city(r.b))}?`, 'Its aircraft go idle at their hub until you give them another route. Opening the route again costs the launch fee again.', 'Close route', () => { attempt(Sim.closeRoute(ui.S, +d.id)); select(null, true); }, true); };
 
 // ---------- one aircraft ----------
+const AWAY = { inspect: 'Being inspected', repair: 'Having its engine replaced', charter: 'Out on charter', rescue: 'On a rescue mission' };
 dockView.plane = (S, id) => {
   const p = Sim.planeById(S, id); if (!p) return null;
   const t = TYPE[p.type], age = Sim.planeAge(S, p), w = Sim.where(S, p), used = Sim.hoursUsed(S, p), work = p.check || p.due;
   let h = dockHead(p.reg, `${esc(full(t))} · based in ${esc(city(p.base))}`, pin('plane', id, p.reg)) + `<div class="hang">${planePic(t)}</div>`;
-  h += `<section><p class="line"><span>${p.check ? `In the hangar until ${when(S, p.check.until)}` : w.a ? `Flying ${esc(city(w.a))} to ${esc(city(w.b))}` : `On the ground in ${esc(city(w.at))}`}</span>${w.a ? `<span>${hrs(Math.max(0, w.arr - S.t))} to go</span>` : ''}</p>${w.a ? meter(w.f) : ''}</section>`;
+  h += `<section><p class="line"><span>${p.check ? `${AWAY[p.check.kind] || 'In the hangar'} until ${when(S, p.check.until)}` : w.a ? `Flying ${esc(city(w.a))} to ${esc(city(w.b))}` : `On the ground in ${esc(city(w.at))}`}</span>${w.a ? `<span>${hrs(Math.max(0, w.arr - S.t))} to go</span>` : ''}</p>${w.a ? meter(w.f) : ''}</section>`;
   h += `<section><h3>This week</h3>${p.rot.length ? weekStrip(S, p, true) : '<p class="mute">Nothing scheduled. An idle aircraft still costs money.</p>'}<p class="line"><span>${Math.round(used)} of ${Sim.PLANE_HOURS} hours used</span></p>${meter(used / Sim.PLANE_HOURS)}<ul class="list plain">${p.rot.map(q => { const r = Sim.routeById(S, q.r); return r ? `<li><button type="button" class="link" data-do="route" data-id="${r.id}"><b>${esc(city(r.b))}</b><small>${hrs(Sim.blockTime(t, Sim.dist(r.a, r.b)))} each way</small></button><span class="rt">${pin('route', r.id, `${city(r.a)} to ${city(r.b)}`)}${stepper('trips', { p: id, r: r.id }, q.n, Sim.room(S, p, r).n, 'trips')}</span></li>` : ''; }).join('')}</ul>`;
   const could = S.routes.filter(r => r.a === p.base && !p.rot.some(q => q.r === r.id) && Sim.room(S, p, r).n);
   if (could.length) h += `<label class="field"><span>Add a route</span><select data-ch="addrot"><option value="">Choose…</option>${could.map(r => `<option value="${r.id}">${esc(city(r.b))} (up to ${Sim.room(S, p, r).n})</option>`).join('')}</select></label>`;

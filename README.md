@@ -20,8 +20,17 @@ Rewards:
 
 - **Levels.** Flying people, opening cities, finishing contracts and staying in profit earn XP. Every level pays a bonus and lets you choose one of three perks, such as cheaper fuel or quicker turnarounds. Each perk goes up to five.
 - **Contracts.** Up to three at a time, most with a deadline. Collect the reward when one is done.
+- **Challenges.** From level 4 you can take on one of 15 longer challenges at a time. Each has a bronze, a silver and a gold star, and gold also gives a perk.
 - **Grades.** Every route is marked S, A, B, C or D each week, from its load and its margin.
-- **Collections.** Medals for milestones, a passport stamp for every city and an album of the aircraft types you have flown.
+- **Medals.** 107 of them, from bronze to diamond, with a bar that shows how close you are. Awards opens on the closest ones.
+- **Collections.** A passport stamp for every city and an album of the aircraft types you have flown.
+
+The world doesn't stand still:
+
+- **World events.** Typhoons cross the map and close airports on their way, volcanoes ground flights, controllers strike, airspace closes, fuel and parts run short, and travel booms bring extra passengers. The list on the left of the map shows what is going on. Click one to see what it does, which of your routes it touches and what helps.
+- **Decisions.** Now and then the game stops and asks: a pay claim, a charter, a rival's price war, aircraft going cheap. You have a week to answer. If you don't, the last option happens. In Settings you can stop them from opening by themselves.
+- **Rivals.** From the second year they buy each other and new ones appear, and the leaders grow faster as you get close to them.
+- **The weather desk** at HQ saves some of the flights that events would cost you.
 
 Things that matter:
 
@@ -46,12 +55,15 @@ The game saves in the browser by itself. Settings can write a backup file and lo
 | `js/sim.js` | The whole simulation: demand, rivals, flights, money. Has no page code. |
 | `js/aircraft.js` | The 90 aircraft |
 | `js/airports.js`, `js/world.js` | Airports and coastlines, made by `tools/build-data.cjs` from `tools/airport-list.txt` |
-| `js/content.js` | Rivals, projects, perks, ranks, city events, cargo rushes, goals, colour schemes |
+| `js/live.js` | World events, decisions, challenges and rival takeovers. Has no page code. |
+| `js/goals.js` | The medals |
+| `js/content.js` | Rivals, projects, perks, ranks, city events, cargo rushes, colour schemes |
 | `js/map.js` | The globe and the flat map |
 | `js/planeart.js` | Draws each aircraft to scale in the airline's colours |
 | `js/gameart.js` | Icons, medals, stamps, coins and the airport scene |
 | `js/fx.js` | Coins, confetti and sounds |
 | `js/ui.js`, `js/dock.js`, `js/pages.js`, `js/main.js` | The interface: shared parts, side panel, scenes, start screens and clock |
+| `js/newsroom.js` | The interface for events, decisions, challenges and medals |
 
 To change the difficulty, look at `DIFF` in `js/sim.js`. To add an aircraft, add a row to `js/aircraft.js`.
 
@@ -59,6 +71,8 @@ To change the difficulty, look at `DIFF` in `js/sim.js`. To add an aircraft, add
 
 ```
 node --test tests/sim.test.cjs tests/world.test.cjs     rules and money
+node --test tests/live.test.cjs                         events, decisions, challenges and medals
+node tests/events.cjs desktop                           the same in a browser (also: phone)
 node tests/play.cjs desktop                             plays the game in a browser (also: phone)
 node tests/actions.cjs                                  presses the remaining buttons
 node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)

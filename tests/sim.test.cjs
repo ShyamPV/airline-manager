@@ -59,7 +59,7 @@ test('loans, selling, returning, refits and checks work', () => {
   const back = Sim.disposePlane(S, p.id); assert.ok(back.ok && back.back > 0); assert.equal(S.planes.length, 0); assert.ok(Sim.closeRoute(S, r.id).ok); assert.equal(S.routes.length, 0);
 });
 test('a save loads back exactly and carries on the same way, and rubbish is refused', () => {
-  const S = fresh(); start(S, 'SYD', 'a20n'); Sim.step(S, 300); const T = Sim.load(Sim.save(S)); assert.equal(Sim.save(T), Sim.save(S)); Sim.step(S, 400); Sim.step(T, 400); assert.ok(Math.abs(T.cash - S.cash) < S.cash * 0.01, `${T.cash} ${S.cash}`); assert.equal(T.stats.flights, S.stats.flights);
+  const S = fresh(); start(S, 'SYD', 'a20n'); Sim.step(S, 300); const T = Sim.load(Sim.save(S)); assert.equal(Sim.save(T), Sim.save(S)); Sim.dirty(S); Sim.step(S, 400); Sim.step(T, 400); assert.equal(Sim.save(T), Sim.save(S));
   for (const bad of ['', 'hello', '{}', '{"v":1}', 'null', '[]']) assert.throws(() => Sim.load(bad));
 });
 test('levels, perks and contracts pay out', () => {

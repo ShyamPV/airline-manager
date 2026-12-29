@@ -1,9 +1,10 @@
 // The airline economy. No page code in here, so tests can run it in Node.
 // The clock is in game hours since Monday 4 January 2027.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./airports.js'), require('./aircraft.js'), require('./content.js'));
-  else root.Sim = factory(root.AIRPORTS, root.FLEET, root.CONTENT);
-})(this, function (RAW, FLEET, CONTENT) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./airports.js'), require('./aircraft.js'), require('./content.js'), require('./live.js'));
+  else root.Sim = factory(root.AIRPORTS, root.FLEET, root.CONTENT, root.LIVE);
+})(this, function (RAW, FLEET, CONTENT, LIVE) {
+  let live;                             // world events, decisions and challenges, from live.js
 
   const WEEK = 168, EPOCH = Date.UTC(2027, 0, 4);
   const PLANE_HOURS = 140;              // flying + turnaround hours a week; the rest is cleaning, checks and curfews
@@ -93,8 +94,8 @@
   }
   // The first swing in the freight market is always a boom, so everyone meets it early.
   const freshFreight = t => ({ id: 'steady', mult: 1, until: t + 24 * 45, next: 'boom' });
-  const eventMult = (S, a, b) => { let m = 1; for (const e of S.events) if (e.mult && (e.city === a || e.city === b)) m *= e.mult; return m; };
-  const eventCargo = (S, a, b) => { let m = 1; for (const e of S.events) if (e.cargo && (e.city === a || e.city === b)) m *= e.cargo; return m; };
+  const eventMult = (S, a, b) => { let m = 1; for (const e of S.events) if (e.mult && (e.city === a || e.city === b)) m *= e.mult; return m * live.factor(S, 'pax', a, b); };
+  const eventCargo = (S, a, b) => { let m = 1; for (const e of S.events) if (e.cargo && (e.city === a || e.city === b)) m *= e.cargo; return m * live.factor(S, 'cargo', a, b); };
   const cargoSeason = S => 1 + 0.04 * Math.cos((date(S).getUTCMonth() + 0.5 - 11) / 12 * 2 * Math.PI);   // peaks before Christmas
   // How far each side of the business is from a normal week, worldwide
   const paxIndex = S => S.econ.mult, cargoIndex = S => S.frt.mult * cargoSeason(S);
@@ -111,13 +112,14 @@
   const cargoOf = (t, cfg) => cfg && cfg.box ? Math.round((t.cargo + t.seats * BOX) * 10) / 10 : t.cargo;
   const spaceOf = (o, k) => k === 'c' ? cargoOf(o.type, o.cfg) : o.cfg[k];
   // Travellers (or tonnes) a week in the market for one class, as it stands today
+  const fame = S => 1 + 0.015 * perk(S, 'buzz') + 0.02 * (S.proj.icon || 0);
   function demandOf(S, m, a, b, k, assigns) {
-    const all = 1 + 0.015 * perk(S, 'buzz');
+    const all = fame(S);
     if (k !== 'c') return m[k] * eventMult(S, a, b) * S.econ.mult * all * (k === 'y' ? season(S, a, b) : 1);
     let deck = 0, tot = 0; for (const o of assigns) { const s = o.n * cargoOf(o.type, o.cfg); tot += s; if (mainDeck(o.type, o.cfg)) deck += s; }
     return m.c * Math.sqrt(cargoPay(S, a, b)) * all * (1 + 0.05 * perk(S, 'cargo')) * (1 + (tot ? BIG * deck / tot : 0));
   }
-  const closed = (S, c) => S.events.some(e => e.closed && e.city === c);
+  const closed = (S, c) => S.events.some(e => e.closed && e.city === c) || live.shut(S, c);
 
   // ---------- derived data, rebuilt when the network changes ----------
   const cache = new WeakMap();
@@ -272,7 +274,7 @@
   const fuelPrice = S => S.fuel.hedge && S.fuel.hedge.until > S.t ? S.fuel.hedge.price : S.fuel.price;
   // What each extra passenger (or tonne) adds to a flight's costs
   const PAX_FEE = 15, TONNE_FEE = 28, SERVICE = [0, 1, 3.5, 7, 13, 22];
-  const feeCut = S => 1 - 0.03 * perk(S, 'fees');
+  const feeCut = (S, a, b) => (1 - 0.03 * perk(S, 'fees')) * live.factor(S, 'fees', a, b);
   const serviceEach = (S, bt) => SERVICE[S.policy.service] * (0.6 + Math.min(2.4, bt / 4));
   // old: the age of an aircraft you don't have yet, because leased ones can arrive years old
   function flightCost(S, t, cfg, a, b, pax, tonnes, plane, old = 0) {
@@ -281,10 +283,10 @@
     const cabin = seats > 19 ? Math.ceil(seats / 45) * (bt > 8 ? 1.3 : 1) : 0;
     const pilotPay = t.mtow < 10 ? 60 : t.cat === 'prop' ? 140 : t.mtow > 120 ? 560 : 260;
     return {
-      fuel: (d * t.burn + t.mtow * 9) * fuelPrice(S) * (1 - 0.03 * (S.proj.eco || 0)) * (1 - 0.02 * perk(S, 'fuel')) * (1 + Math.min(0.12, age * 0.004)),
-      crew: bt * (pilots * pilotPay + cabin * 66) * S.policy.pay / 100 * (1 - 0.03 * perk(S, 'crew')),
-      airport: (t.mtow * 7 * (0.7 + AP[b].pax / 90) + pax * PAX_FEE + tonnes * TONNE_FEE + 0.6 * Math.sqrt(t.mtow / 50) * d) * feeCut(S),
-      maint: bt * 125 * Math.pow(t.mtow, 0.48) * (0.75 + age * 0.085) * (t.cat === 'sst' ? 3.5 : t.mtow < 10 ? 0.6 : 1) * (0.7 + 0.15 * S.policy.maint) * (1 - 0.03 * perk(S, 'care')),
+      fuel: (d * t.burn + t.mtow * 9) * fuelPrice(S) * live.factor(S, 'fuel', a, b) * (1 - 0.03 * (S.proj.eco || 0)) * (1 - 0.04 * (S.proj.saf || 0)) * (1 - 0.02 * perk(S, 'fuel')) * (1 + Math.min(0.12, age * 0.004)),
+      crew: bt * (pilots * pilotPay + cabin * 66) * S.policy.pay / 100 * (1 - 0.03 * perk(S, 'crew')) * (1 - 0.03 * (S.proj.acad || 0)),
+      airport: (t.mtow * 7 * (0.7 + AP[b].pax / 90) + pax * PAX_FEE + tonnes * TONNE_FEE + 0.6 * Math.sqrt(t.mtow / 50) * d) * feeCut(S, a, b),
+      maint: bt * 125 * Math.pow(t.mtow, 0.48) * (0.75 + age * 0.085) * (t.cat === 'sst' ? 3.5 : t.mtow < 10 ? 0.6 : 1) * (0.7 + 0.15 * S.policy.maint) * (1 - 0.03 * perk(S, 'care')) * live.factor(S, 'wear', a, b),
       service: pax * serviceEach(S, bt),
     };
   }
@@ -318,13 +320,13 @@
     x = x || X(S);
     const best = { ...r.fare };
     const d = dist(r.a, r.b), conn = connections(S, r, sum(assigns, o => o.n), x), m = market(r.a, r.b);
-    const mult = eventMult(S, r.a, r.b) * S.econ.mult * (1 + 0.015 * perk(S, 'buzz')), sstM = sstLift(assigns);
+    const mult = eventMult(S, r.a, r.b) * S.econ.mult * fame(S), sstM = sstLift(assigns);
     for (const k of K) {
       const cap = sum(assigns, o => o.n * spaceOf(o, k)); if (!cap) continue;
       const T = demandOf(S, m, r.a, r.b, k, assigns), O = rivalPull(S, x, r.a, r.b, k) + T / CLS[k].ref * (background(m.total) + 0.3);
       const A1 = pull(S, r.a, r.b, k, 1, assigns), cn = (k === 'y' ? conn.y : k === 'j' ? conn.j : 0) * mult;
       const cnRev = (k === 'y' ? conn.yRev : k === 'j' ? conn.jRev : 0) * mult, ref = rateFor(S, r.a, r.b, k) * (k === 'c' ? 1 : sstM), keep = 1 - salesCut(S);
-      const unit = k === 'c' ? TONNE_FEE * feeCut(S) : PAX_FEE * feeCut(S) + sum(assigns, o => o.n * o.cfg[k] * serviceEach(S, blockTime(o.type, d))) / cap;
+      const cut = feeCut(S, r.a, r.b), unit = k === 'c' ? TONNE_FEE * cut : PAX_FEE * cut + sum(assigns, o => o.n * o.cfg[k] * serviceEach(S, blockTime(o.type, d))) / cap;
       const earns = f => {
         const A = A1 * Math.exp(-CLS[k].beta * (f - 1)), local = A ? T * A / (A + O) : 0, D = local + cn;
         return D ? cap * spill(D / cap) * ((local * f * ref + cnRev * Math.min(1.1, f)) / D * keep - unit) : 0;
@@ -436,8 +438,8 @@
       econ: { mult: 1, id: 'steady', until: 24 * 120 }, frt: freshFreight(0), mkt: [],
       events: [], invites: [], news: [], rivals: [], done: [],
       wk: blank(), hist: [], broke: 0, over: false,
-      stats: { pax: 0, tonnes: 0, flights: 0, earned: 0, longest: 0, visited: [home] },
-      ...freshGame(),
+      stats: { pax: 0, tonnes: 0, flights: 0, earned: 0, longest: 0, visited: [home], ...live.freshStats() },
+      ...freshGame(), ...live.fresh(0),
     };
     // Your home country starts out knowing you a little.
     for (const a of AIRPORTS) if (a.iso === AP[home].iso && a.code !== home) S.aware[a.code] = 0.22;
@@ -572,6 +574,7 @@
   const salePrice = (S, p) => Math.round(planeValue(S, p) * 0.92 / 1e4) * 1e4;
   function disposePlane(S, id) {
     const p = planeById(S, id); if (!p) return no('No such aircraft.');
+    if ((p.check || p.due || {}).kind === 'charter') return no('It’s out on charter. Wait until it’s home.');
     const t = TYPE[p.type]; let back;
     if (p.own === 'owned') { back = salePrice(S, p); S.cash += back; S.wk.invest -= back; }
     else { back = Math.round(p.deposit * clamp((p.cond - 0.2) / 0.5, 0, 1)); S.cash += back; S.wk.invest -= back; }
@@ -608,7 +611,7 @@
     return ok();
   }
   const checkCost = (S, p) => Math.round(TYPE[p.type].price * 0.009 * (1 + planeAge(S, p) * 0.02) * (1.1 - p.cond * 0.6) * (1 - 0.12 * lvl(S, p.base, 'hangar')) / 1e3) * 1e3;
-  const checkDays = (S, p) => 5 - lvl(S, p.base, 'hangar');
+  const checkDays = (S, p) => 5 - lvl(S, p.base, 'hangar') + live.slowWork(S);
   function sendCheck(S, id) {
     const p = planeById(S, id);
     if (p.check || p.due) return no('Work is already planned.');
@@ -662,7 +665,9 @@
     news(S, 'good', `An advertising campaign starts in ${AP[c].city}.`, { city: c });
     return ok();
   }
-  function setPolicy(S, k, v) { S.policy[k] = v; dirty(S); return ok(); }
+  function setPolicy(S, k, v) {
+    if (k === 'pay' && S.pact && S.pact.until > S.t) v = Math.max(v, S.pact.pay);   // what you promised your crews
+    S.policy[k] = v; dirty(S); return ok(); }
   const adBudget = S => [0, 15e3, 45e3, 120e3, 300e3][S.policy.ads] * (0.4 + Math.sqrt(S.routes.length) / 3);
   const projCost = (S, id) => PROJECT[id].cost[S.proj[id] || 0];
   function startProject(S, id) {
@@ -688,13 +693,17 @@
     for (const R of CONTENT.RIVALS) {
       const v = { id: R.id, name: R.name, code: R.code, hub: R.hub, hub2: R.hub2, style: R.style, color: R.color, quality: R.quality, prem: R.style === 'Low-cost' ? 0 : R.style === 'Premium' ? 1.8 : 1, routes: [], pax: 0, lf: 0.8, trend: 0, dead: false };
       S.rivals.push(v);
-      for (const hub of [R.hub, R.hub2].filter(Boolean)) {
-        const n = Math.round(R.size * (hub === R.hub ? 1 : 0.6));
-        const list = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code).total * range(S, 0.5, 1.5)]).sort((p, q) => q[1] - p[1]).slice(0, n);
-        for (const [c] of list) rivalOpen(S, v, hub, c);
-      }
+      fillRival(S, v, R.size);
     }
     scoreRivals(S);
+  }
+  // Gives a rival its first routes: the biggest markets from its hubs, with some luck
+  function fillRival(S, v, size) {
+    for (const hub of [v.hub, v.hub2].filter(Boolean)) {
+      const n = Math.round(size * (hub === v.hub ? 1 : 0.6));
+      const list = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code).total * range(S, 0.5, 1.5)]).sort((p, q) => q[1] - p[1]).slice(0, n);
+      for (const [c] of list) rivalOpen(S, v, hub, c);
+    }
   }
   const rivalFits = (v, a, b) => { const d = dist(a, b); return d > 200 && d < (v.style === 'Low-cost' ? 4500 : 13500) && !v.routes.some(q => pair(q.a, q.b) === pair(a, b)); };
   function rivalOpen(S, v, a, b) {
@@ -720,6 +729,7 @@
     }
   }
   function rivalsWeek(S) {
+    const push = live.heat(S), front = new Set(S.rivals.filter(v => !v.dead).sort((a, b) => b.pax - a.pax).slice(0, 5));
     for (const v of S.rivals) {
       if (v.dead || rnd(S) > 0.75) continue;
       for (let i = 0; i < 3 && v.routes.length; i++) {
@@ -727,7 +737,7 @@
         if (q.lf > 0.86) q.freq = Math.min(110, q.freq + Math.ceil(q.freq * 0.08));
         else if (q.lf < 0.62) { q.freq = Math.floor(q.freq * 0.88); if (q.freq < 2) { v.routes = v.routes.filter(z => z !== q); if (findRoute(S, q.a, q.b)) news(S, 'good', `${v.name} gives up on ${AP[q.a].city} to ${AP[q.b].city}, a route you fly.`, { route: findRoute(S, q.a, q.b).id }); } }
       }
-      if (rnd(S) < 0.16 * S.diff.rival && v.lf > 0.7) {
+      if (rnd(S) < 0.16 * S.diff.rival * (front.has(v) ? push : 1) && v.lf > 0.7) {
         const hub = v.hub2 && rnd(S) < 0.4 ? v.hub2 : v.hub;
         const c = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code).total * range(S, 0.4, 1.6)]).sort((p, q) => q[1] - p[1])[0];
         if (c) { rivalOpen(S, v, hub, c[0]); const you = findRoute(S, hub, c[0]); if (you) news(S, 'bad', `${v.name} starts flying ${AP[hub].city} to ${AP[c[0]].city} against you.`, { route: you.id }); }
@@ -788,9 +798,9 @@
     p.cond = Math.max(0.05, p.cond - (L.bt * 0.00011 + 0.0002) * (1.5 - S.policy.maint * 0.2) * (1 - 0.08 * perk(S, 'care')));
     p.wk.hours += L.bt;
     if (!q || !q.freq) return;
-    const shut = closed(S, L.a) || closed(S, L.b);
-    if (shut || rnd(S) < 0.004 + Math.max(0, 0.4 - p.cond) * 0.12) { S.wk.cancelled++; S.otp = S.otp * 0.998 + (shut ? 0.7 : 0) * 0.002; return; }
-    const late = rnd(S) > clamp(0.9 - Math.max(0, 0.7 - p.cond) * 0.5 + (S.policy.pay - 100) * 0.003 + (S.policy.maint - 2) * 0.02 + (S.proj.ops || 0) * 0.025, 0.4, 0.985);
+    const shut = closed(S, L.a) || closed(S, L.b), lost = (shut ? 1 : live.risk(S, 'cancel', L.a, L.b)) * live.exposed(S);
+    if ((lost && rnd(S) < lost) || rnd(S) < 0.004 + Math.max(0, 0.4 - p.cond) * 0.12) { S.wk.cancelled++; S.otp = S.otp * 0.998 + (shut ? 0.7 : 0) * 0.002; return; }
+    const late = rnd(S) > clamp(0.9 - Math.max(0, 0.7 - p.cond) * 0.5 + (S.policy.pay - 100) * 0.003 + (S.policy.maint - 2) * 0.02 + (S.proj.ops || 0) * 0.025 - live.risk(S, 'late', L.a, L.b) * live.exposed(S), 0.3, 0.985);
     const w = 1 / clamp(S.wk.flights + S.planes.length * 8, 60, 900); S.otp = S.otp * (1 - w) + (late ? 0 : 1) * w;
     const noise = 1 + (rnd(S) - 0.5) * 0.16, n = {}, cr = {};
     let rev = 0, pax = 0;
@@ -809,7 +819,8 @@
     if (L.d > S.stats.longest) S.stats.longest = L.d;
     addXp(S, Math.sqrt(pax) * 0.4 + Math.sqrt(n.c) * 0.5);
     if (!S.flown.includes(p.type)) { S.flown.push(p.type); addXp(S, 80); if (api.onFlown) api.onFlown(t); }
-    for (const z of S.quests) if (!z.done) questFlight(S, z, L, p, pax, n.c, seats);
+    for (const z of S.quests) if (!z.done) questFlight(S, z, L, p, pax, n.c, seats, late);
+    live.flight(S, L, p, pax, n.c);
     if (api.onLand) api.onLand(p, L, rev - cost, pax);
   }
 
@@ -856,7 +867,7 @@
     // Fuel wanders around a slow-moving base
     S.fuel.base = clamp(S.fuel.base + (rnd(S) - 0.5) * 0.012, 0.55, 1.15);
     S.fuel.price = clamp(S.fuel.price + (S.fuel.base - S.fuel.price) * 0.03 + (rnd(S) - 0.5) * 0.026, 0.4, 1.7);
-    events(S);
+    events(S); live.daily(S);
     if (d % 7 === 0) weekly(S);
     goals(S); contracts(S);
     // Running out of money
@@ -886,6 +897,7 @@
       if (S.hist.length > 208) S.hist.shift();
       const pr = profitOf(w); S.streak = pr > 0 ? S.streak + 1 : 0; S.best = Math.max(S.best, pr);
       for (const z of S.quests) if (!z.done && z.kind === 'profit') { z.have = Math.max(z.have, Math.round(pr)); questCheck(S, z); }
+      live.weekly(S, S.hist[S.hist.length - 1]);
     }
     S.wk = blank(); if (settled && S.streak) addXp(S, 30 + 10 * Math.min(10, S.streak));
     if (settled && api.onWeek) api.onWeek(S.hist[S.hist.length - 1]);
@@ -934,9 +946,19 @@
       const h = pick(S, Object.keys(S.hubs)); if (!S.events.some(e => e.city === h)) { S.events.push({ city: h, id: 'strike', label: 'Staff strike', closed: true, mult: 0, until: S.t + 72, end: `Staff in ${AP[h].city} go back to work.` }); dirty(S); news(S, 'bad', `Your staff in ${AP[h].city} walk out for three days over pay.`, { city: h }); }
     }
   }
+  const MEDAL_XP = [0, 100, 200, 450, 1200];
+  const reached = (S, g) => g.at(S, api);
+  // How far along a medal is, from 0 to 1
+  const progress = (S, g) => S.done.includes(g.id) ? 1 : clamp(reached(S, g) / g.need, 0, 1);
+  // What to aim for: the first steps in order, then whatever is closest to done
+  function nextGoals(S, n = 1) {
+    const left = CONTENT.GOALS.filter(g => !S.done.includes(g.id)), first = left.filter(g => g.g === 'start');
+    return first.concat(left.filter(g => g.g !== 'start').map(g => [progress(S, g) - g.tier * 0.04, g]).sort((a, b) => b[0] - a[0]).map(o => o[1])).slice(0, n);
+  }
   function goals(S) {
-    for (const g of CONTENT.GOALS) if (!S.done.includes(g.id) && g.test(S, api)) {
-      S.done.push(g.id); prize(S, g.reward); addXp(S, 120);
+    if (!S.stats.flights && S.done.length > 1) return;
+    for (const g of CONTENT.GOALS) if (!S.done.includes(g.id) && reached(S, g) >= g.need) {
+      S.done.push(g.id); prize(S, g.reward); addXp(S, MEDAL_XP[g.tier]);
       news(S, 'goal', `Goal reached: ${g.name}.${g.reward ? ` Investors add $${(g.reward / 1e6).toLocaleString('en')}M.` : ''}`);
       if (api.onGoal) api.onGoal(g);
     }
@@ -956,7 +978,7 @@
   }
   function perkOffer(S) {
     if (S.perkPts < 1) return [];
-    if (!S.perkOffer) { const left = CONTENT.PERKS.filter(p => perk(S, p.id) < PERK_MAX).map(p => p.id); S.perkOffer = []; while (S.perkOffer.length < 3 && left.length) S.perkOffer.push(left.splice(Math.floor(rnd(S) * left.length), 1)[0]); }
+    if (!S.perkOffer) { const left = CONTENT.PERKS.filter(p => perk(S, p.id) < PERK_MAX).map(p => p.id); S.perkOffer = []; while (S.perkOffer.length < 3 && left.length) S.perkOffer.push(left.splice(Math.floor(rnd(S) * left.length), 1)[0]); if (!S.perkOffer.length) { S.perkPts = 0; S.perkOffer = null; return []; } }
     return S.perkOffer;
   }
   function pickPerk(S, id) {
@@ -967,7 +989,7 @@
   }
   const round2 = n => { const p = Math.pow(10, Math.max(1, Math.floor(Math.log10(Math.max(10, n))) - 1)); return Math.max(10, Math.round(n / p) * p); };
   function questCheck(S, z) { if (!z.done && z.have >= z.need) { z.have = z.need; z.done = true; if (api.onQuest) api.onQuest(z); } }
-  function questFlight(S, z, L, p, pax, tonnes, seats) {
+  function questFlight(S, z, L, p, pax, tonnes, seats, late) {
     const at = L.a === z.city || L.b === z.city;
     if (z.kind === 'city' && at) z.have += pax;
     else if (z.kind === 'open' && at) z.have = 1;
@@ -975,6 +997,9 @@
     else if (z.kind === 'haul' && at) z.have += tonnes;
     else if (z.kind === 'full' && seats && pax / seats >= 0.85) z.have++;
     else if (z.kind === 'cat' && TYPE[p.type].cat === z.cat) z.have = 1;
+    else if (z.kind === 'ontime' && !late) z.have++;
+    else if (z.kind === 'area' && (AP[L.a].region === z.area || AP[L.b].region === z.area)) z.have += pax;
+    else if (z.kind === 'far' && L.d >= 5000) z.have++;
     questCheck(S, z);
   }
   // Keeps three contracts on the board once you're flying.
@@ -992,6 +1017,10 @@
       const goal = round2(Math.max(2.5e5, S.best * 1.15)); add('profit', 5, 1.4, { need: goal, text: `Make $${goal >= 1e6 ? +(goal / 1e6).toFixed(2) + 'M' : Math.round(goal / 1e3) + 'K'} profit in one week` });
       if (h.tonnes > 20) { const n = round2(h.tonnes * 3.2); add('cargo', 4, 1, { need: n, text: `Carry ${n.toLocaleString('en')} tonnes of cargo` }); }
       const n = round2(Math.max(20, h.flights * 0.8)); add('full', 4, 1, { need: n, text: `Fly ${n.toLocaleString('en')} flights at least 85% full` });
+      const t = round2(Math.max(25, h.flights * 2.9)); add('ontime', 4, 1, { need: t, text: `Land ${t.toLocaleString('en')} flights on time` });
+      const area = pick(S, [...new Set(S.routes.flatMap(r => [AP[r.a].region, AP[r.b].region]))]), near = sum(S.routes.filter(r => r.last && (AP[r.a].region === area || AP[r.b].region === area)), r => r.last.pax), q = round2(near * 3.3);
+      if (near > 300) add('area', 4, 1.1, { area, need: q, text: `Fly ${q.toLocaleString('en')} people in, to or from ${live.REGION[area]}` });
+      const far = sum(S.routes.filter(r => r.last && dist(r.a, r.b) >= 5000), r => r.last.flights), u = round2(Math.max(20, far * 3.4)); if (far > 3) add('far', 4, 1.2, { need: u, text: `Make ${u.toLocaleString('en')} flights of 5,000 km or more` });
     }
     // A cargo job for one city, sized to what one leased freighter could carry in about three weeks
     const rush = S.events.filter(e => e.cargo && e.until > S.t + 15 * 24).map(e => AP[e.city]), site = pick(S, rush.length ? rush : AIRPORTS.filter(a => a.cargo >= 3 && a.code !== hub && dist(hub, a.code) > 300 && dist(hub, a.code) < 4000));
@@ -1003,7 +1032,7 @@
   }
   function claim(S, id) {
     const z = S.quests.find(q => q.id === id); if (!z || !z.done) return no('Not finished yet.');
-    S.quests = S.quests.filter(q => q !== z); S.questAt = S.t + 24; const xp = questXp(S); prize(S, z.cash); addXp(S, xp);
+    S.quests = S.quests.filter(q => q !== z); S.questAt = S.t + 24; S.stats.contracts++; const xp = questXp(S); prize(S, z.cash); addXp(S, xp);
     return ok({ cash: z.cash, xp });
   }
   const questXp = S => Math.round((60 + xpNeed(S.lvl) * 0.1) / 5) * 5;
@@ -1119,6 +1148,12 @@
       S.xp = S.stats.flights * 5 + S.stats.visited.length * 50 + S.done.length * 120; while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; S.perkPts++; }
     }
     if (!S.frt) { S.frt = freshFreight(S.t); S.mkt = []; }
+    // Saves from before world events, decisions and challenges. Medals already deserved are handed out quietly.
+    if (!S.world) {
+      Object.assign(S, live.fresh(Math.floor(S.t / 24) * 24)); S.stats = { ...live.freshStats(), ...S.stats };
+      const had = S.done.length; for (const g of CONTENT.GOALS) if (!S.done.includes(g.id) && reached(S, g) >= g.need) { S.done.push(g.id); prize(S, g.reward); addXp(S, MEDAL_XP[g.tier]); }
+      if (S.done.length > had) news(S, 'goal', `${S.done.length - had} new medals match what you’ve already done. See them in Awards.`);
+    }
     return S;
   }
 
@@ -1132,8 +1167,12 @@
     debt, netWorth, airlineValue, creditScore, creditLimit, loanRate, loanRoom, overdraft, lastProfits, overheadWeekly, adBudget,
     whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, refitCost, refit, checkCost, checkDays, sendCheck,
     openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, closed, news, goals,
-    PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts,
-    onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null,
+    PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, nextGoals, MEDAL_XP,
+    question: S => live.question(S), answer: (S, i) => live.answer(S, i), trialOffer: S => live.trialOffer(S), startTrial: (S, id) => live.startTrial(S, id), endTrial: S => live.endTrial(S),
+    onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null, onWorld: null, onRival: null, onAsk: null, onStar: null, onTrial: null,
   };
+  live = api.live = LIVE({ api, AP, AIRPORTS, TYPE, TYPES: FLEET.AIRCRAFT, PROJECT, GATES, ok, no, rnd, pick, range, clamp, sum, total, profitOf, dist, date, year, value, dirty, news, earn, invest, prize, addXp, questXp, perk, round2,
+    findRoute, rivalsOn, perfOf, planeById, departures, awareAt, facilityCost, startWork, addPlane, defaultCfg, lastProfits, league, scoreRivals, fillRival });
+  for (const g of CONTENT.GOALS) if (g.all) g.need = g.all(api);
   return api;
 });

@@ -233,6 +233,7 @@
       c.strokeStyle = CASE; c.lineWidth = 7; c.beginPath(); arcPath(c, opt.preview.a, opt.preview.b); c.stroke();
       c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([7, 7]); c.lineDashOffset = -now / 45; c.beginPath(); arcPath(c, opt.preview.a, opt.preview.b); c.stroke(); c.setLineDash([]);
     }
+    weather(c, x, now);
     airports(c, x, now);
     // Aircraft
     const z = clamp(Math.pow(ppd / 7, 0.3), 0.75, 1.7);
@@ -283,6 +284,35 @@
     c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2; c.setLineDash([2, 7]); c.stroke(); c.setLineDash([]);
   }
 
+  // A filled circle of a given size on the ground, in either view. Returns false if its middle is out of sight.
+  const spot = (lat, lon) => { const a = lat * RAD, b = lon * RAD, v = [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]; return { v, s: project(v, lon, miller(lat)) }; };
+  function disc(c, v, km) {
+    const ang = km / 6371, up = Math.abs(v[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nm = a => { const l = Math.hypot(...a); return a.map(q => q / l); }, e = nm(cr(up, v)), n = cr(v, e);
+    c.beginPath(); let lx = null;
+    for (let i = 0; i < 48; i++) { const t = i / 48 * TAU, q = [0, 1, 2].map(k => v[k] * Math.cos(ang) + (e[k] * Math.cos(t) + n[k] * Math.sin(t)) * Math.sin(ang)), s = project(q, Math.atan2(q[1], q[0]) * DEG, miller(clamp(Math.asin(clamp(q[2], -1, 1)) * DEG, -85, 85))); if (lx !== null && view.mode === 'flat' && Math.abs(s[0] - lx) > w / 2) s[0] += s[0] < lx ? 360 * ppd : -360 * ppd; i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); lx = s[0]; }
+    c.closePath();
+  }
+  const SKY = { cyclone: ['140,190,255', 0.2], ash: ['96,84,78', 0.5], freeze: ['225,242,255', 0.3], heat: ['255,150,60', 0.24] };
+  let hitEvents = [];
+  function weather(c, x, now) {
+    hitEvents = []; if (!S.world) return; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const e of S.world) {
+      if (!e.at) continue; const at = e.path ? Sim.live.storm(e, S.t) : e.at, P = spot(at[0], at[1]), [rgb, op] = SKY[e.id] || SKY.heat, on = opt.event === e;
+      if (e.path) {   // where it is going, one dot a day
+        c.lineWidth = 2.5; c.strokeStyle = `rgba(255,255,255,${on ? 0.95 : 0.6})`; c.setLineDash([2, 7]); c.lineCap = 'round'; c.beginPath(); let l = null;
+        for (let t = S.t; t <= e.until; t += 6) { const q = Sim.live.storm(e, t), s = spot(q[0], q[1]).s; if (s[2]) l && Math.abs(s[0] - l[0]) < w / 2 ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); l = s[2] ? s : null; } c.stroke(); c.setLineDash([]);
+        c.fillStyle = '#fff'; for (let t = (Math.floor(S.t / 24) + 1) * 24; t <= e.until; t += 24) { const q = Sim.live.storm(e, t), s = spot(q[0], q[1]).s; if (s[2]) { c.beginPath(); c.arc(s[0], s[1], 2.6, 0, TAU); c.fill(); } }
+      }
+      if (!P.s[2]) continue;
+      disc(c, P.v, e.km); c.fillStyle = `rgba(${rgb},${op + (on ? 0.12 : 0)})`; c.fill(); c.lineWidth = on ? 2.5 : 1.5; c.strokeStyle = `rgba(${rgb},.95)`; c.stroke();
+      hitEvents.push([P.s[0], P.s[1], e.n]);
+      if (e.path) {   // the storm itself: two arms turning the right way for its half of the world
+        const r = Math.max(15, e.km / 111 * ppd * 0.62), way = at[0] < 0 ? 1 : -1; c.save(); c.translate(P.s[0], P.s[1]); if (!still) c.rotate(way * now / 900); c.scale(way * r / 20, r / 20); c.lineCap = 'round';
+        for (const [col, lw] of [['rgba(6,20,42,.55)', 8.5], ['#fff', 5]]) { c.strokeStyle = col; c.lineWidth = lw; for (const k of [0, Math.PI]) { c.save(); c.rotate(k); c.beginPath(); c.moveTo(6, 0); c.bezierCurveTo(8, 9, -2, 17, -15, 13); c.stroke(); c.restore(); } c.beginPath(); c.arc(0, 0, 6, 0, TAU); c.stroke(); } c.restore();
+      }
+    }
+  }
+
   const BUB = { gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10 2 7.5 3.5 9 7 12 7M12 7s2-5 4.5-3.500S15 7 12 7', up: 'M12 20V5M5 12l7-7 7 7', down: 'M12 4v15M5 12l7 7 7-7', shut: 'M6 6l12 12M18 6L6 18', box: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', flag: 'M6 21V4M6 4h12l-3.500 4 3.500 4H6' };
   for (const k in BUB) BUB[k] = new Path2D(BUB[k]);
   function bubble(c, x, y, [ic, col, ink]) {
@@ -298,10 +328,10 @@
     for (const o of APS) {
       o.show = false; if (!o.vis) continue;
       const code = o.a.code, hub = S && S.hubs[code], mine = x && x.at[code], picked = sel.city === code || (opt.preview && (opt.preview.a === code || opt.preview.b === code)) || hover === code;
-      const news = S && (S.invites.some(i => i.city === code) || S.quests.some(q => q.city === code && !q.done) || S.events.some(e => e.cargo && e.city === code));
+      const news = S && (S.invites.some(i => i.city === code) || S.quests.some(q => q.city === code && !q.done) || S.events.some(e => e.cargo && e.city === code)), struck = opt.event && mine && !opt.event.all && Sim.live.covers(opt.event, code);
       if (opt.plain) continue;
       o.speck = !hub && !mine && !picked && !news && o.a.pax < min; if (o.speck && o.a.pax < speck) continue;
-      o.show = true; o.pr = (picked ? 1000 : 0) + (hub ? 600 : 0) + (mine ? 200 : 0) + o.a.pax; o.hub = hub; o.mine = mine; o.picked = picked; list.push(o);
+      o.show = true; o.pr = (picked ? 1000 : 0) + (hub ? 600 : 0) + (mine ? 200 : 0) + o.a.pax; o.hub = hub; o.mine = mine; o.picked = picked; o.struck = struck; list.push(o);
     }
     list.sort((p, q) => p.pr - q.pr);
     // All the specks of one colour in a single pass: there can be hundreds
@@ -317,9 +347,10 @@
       const sq = pay === 'cargo'; c.beginPath(); if (sq) c.rect(o.x - r - 1.5, o.y - r - 1.5, r * 2 + 3, r * 2 + 3); else c.arc(o.x, o.y, r + 2, 0, TAU); c.fillStyle = '#fff'; c.fill();
       if (o.hub) { c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fillStyle = pal.p; c.fill(); c.save(); c.translate(o.x, o.y); c.rotate(-Math.PI / 4); c.scale(14, 14); c.fillStyle = '#fff'; c.fill(JET); c.restore(); }
       else { c.beginPath(); if (sq) c.rect(o.x - r + 0.5, o.y - r + 0.5, r * 2 - 1, r * 2 - 1); else c.arc(o.x, o.y, r, 0, TAU); c.fillStyle = pay ? PAY[pay] : o.mine ? pal.line : '#40566d'; c.fill(); }
-      o.bub = null; if (!S) continue;
+      if (o.struck && !o.picked) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(o.x, o.y, r + 5, 0, TAU); c.stroke(); }
+      o.bub = null; if (!S) continue; const shut = (o.mine || o.hub) && S.world && Sim.live.shut(S, code);
       const ev = S.events.find(e => e.city === code), inv = S.invites.find(i => i.city === code), z = S.quests.find(q => q.city === code && !q.done);
-      const b = inv ? ['gift', '#ffcf4a', INK] : ev ? ev.closed ? ['shut', '#d8372a', '#fff'] : ev.cargo ? ['box', PAY.cargo, '#fff'] : ev.mult < 1 ? ['down', '#c2590a', '#fff'] : ['up', '#12834c', '#fff'] : z ? ['flag', '#fff', INK] : null;
+      const b = shut ? ['shut', '#d8372a', '#fff'] : inv ? ['gift', '#ffcf4a', INK] : ev ? ev.closed ? ['shut', '#d8372a', '#fff'] : ev.cargo ? ['box', PAY.cargo, '#fff'] : ev.mult < 1 ? ['down', '#c2590a', '#fff'] : ['up', '#12834c', '#fff'] : z ? ['flag', '#fff', INK] : null;
       if (b) o.bub = [o.x, o.y - r - 23 + Math.sin(now / 420 + o.a.lon) * 2.5, b];
     }
     for (const o of list) if (o.bub) bubble(c, ...o.bub);
@@ -363,6 +394,7 @@
     let best = null, bd = fine ? 13 : 22;
     for (const o of APS) if (o.show) { const d = Math.min(Math.hypot(o.x - x, o.y - y) - (o.hub ? 6 : o.mine ? 3 : o.speck ? -5 : 0), o.bub ? Math.hypot(o.bub[0] - x, o.bub[1] - y) - 5 : 99); if (d < bd) { bd = d; best = { city: o.a.code }; } }
     let pd = fine ? 13 : 18; for (const p of hitPlanes) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < pd && (!best || d < bd - 3)) { pd = d; best = { plane: p[2] }; } }
+    if (!best) for (const q of hitEvents) if (Math.hypot(q[0] - x, q[1] - y) < 26) return { event: q[2] };
     if (best || !S) return best;
     let rd = 7; for (const r of S.routes) {
       const q = arc(r.a, r.b).pts; let l = null;

@@ -32,9 +32,10 @@ function grow() {
     Sim.optimiseFares(S, r.id);
   }
 }
-const t0 = Date.now(); let worst = 0, claims = 0;
+const t0 = Date.now(), seen = {}, stars = [0, 0, 0, 0]; let worst = 0, claims = 0; Sim.onWorld = e => seen[e.id] = (seen[e.id] || 0) + 1; Sim.onAsk = q => seen['?' + q.kind] = (seen['?' + q.kind] || 0) + 1; Sim.onTrial = (z, T, g) => stars[g]++; Sim.onRival = k => seen[k] = (seen[k] || 0) + 1;
 for (let w = 1; w <= +weeks && !S.over && Date.now() - t0 < 45e3; w++) {   // stops after 45 s
-  grow(); for (const z of S.quests.slice()) if (z.done) { claims++; Sim.claim(S, z.id); } while (S.perkPts) Sim.pickPerk(S, Sim.perkOffer(S)[0]);
+  grow(); for (const z of S.quests.slice()) if (z.done) { claims++; Sim.claim(S, z.id); } while (S.perkPts && Sim.perkOffer(S).length) Sim.pickPerk(S, S.perkOffer[0]);
+  if (S.ask) { const o = Sim.question(S).opts; Sim.answer(S, Math.max(0, o.findIndex(q => !q.off))); } const T = Sim.trialOffer(S); if (T.length) Sim.startTrial(S, T[0].id);
   if (w % 4 === 0) for (const r of S.routes.slice()) { Sim.optimiseFares(S, r.id); if (r.hist.length > 6 && r.hist.slice(-5).every(v => v < 0)) { const ps = Sim.planesOn(S, r.id).map(o => o.p); Sim.closeRoute(S, r.id); for (const p of ps) if (!p.rot.length) Sim.disposePlane(S, p.id); } }
   if (!S.projNow) { const p = Object.keys(Sim.PROJECT).find(i => (S.proj[i] || 0) < Sim.PROJECT[i].cost.length && Sim.projCost(S, i) < (S.cash - reserve()) * 0.2); if (p) Sim.startProject(S, p); }
   const t1 = Date.now(); Sim.step(S, 168); worst = Math.max(worst, Date.now() - t1);
@@ -45,6 +46,7 @@ for (let w = 1; w <= +weeks && !S.over && Date.now() - t0 < 45e3; w++) {   // st
 }
 const h = S.hist[S.hist.length - 1], T = Sim.total(h.rev);
 console.log('cost share of revenue', Object.entries(h.cost).map(([k, v]) => `${k} ${(v / T * 100).toFixed(1)}%`).join(', '));
+console.log('events', JSON.stringify(seen), '| challenges by stars 0-3', stars.join(' '), '| lost flights', (S.lost = Sim.sum(S.hist, w => w.cancelled) / Sim.sum(S.hist, w => w.flights + w.cancelled) * 100).toFixed(1) + '%');
 const types = {}; S.planes.forEach(p => types[Sim.TYPE[p.type].name] = (types[Sim.TYPE[p.type].name] || 0) + 1); console.log(types);
 console.log('level', S.lvl, Sim.rankOf(S.lvl), '| contracts claimed', claims, '| perks', JSON.stringify(S.perks), '| prizes', m(Sim.sum(S.hist, w => w.prize || 0)));
 console.log('goals', S.done.join(' '), '| slowest week', worst, 'ms | total', Date.now() - t0, 'ms', S.over ? 'BANKRUPT' : '');

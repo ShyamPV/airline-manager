@@ -1,4 +1,4 @@
-// Rivals, projects, events and goals. Everything here is safe to edit.
+// Rivals, projects, city events, markets, perks and ranks. Everything here is safe to edit.
 (function (root) {
   // size = how many routes they start with from their main hub. quality 0-100.
   const RIVALS = [
@@ -29,6 +29,10 @@
     { id: 'revenue', name: 'Revenue desk', text: 'Analysts reprice every route each Monday.', gain: 'All fares set automatically, every week', days: 20, cost: [4e6] },
     { id: 'loyalty', name: 'Frequent flyer programme', text: 'Points, status and a very small plastic card.', gain: '+15% connecting passengers, +6% premium demand per stage', days: 35, cost: [3e6, 12e6, 45e6] },
     { id: 'ops', name: 'Operations centre', text: 'One room that sees every delay coming.', gain: 'Punctuality +2.5 points per stage', days: 30, cost: [3e6, 11e6, 32e6] },
+    { id: 'met', name: 'Weather desk', text: 'Your own forecasters plan a way round trouble.', gain: 'Flights lost to storms, strikes and other events −15% per stage', days: 40, cost: [6e6, 45e6, 300e6] },
+    { id: 'acad', name: 'Flight academy', text: 'Train your own pilots and look after them.', gain: 'Crew costs −3% per stage, and strikes over pay are less likely', days: 55, cost: [12e6, 90e6, 600e6] },
+    { id: 'saf', name: 'Clean fuel plant', text: 'Turn waste into jet fuel, by the tonne.', gain: 'Fuel costs −4% per stage', days: 80, cost: [120e6, 700e6, 3e9] },
+    { id: 'icon', name: 'Flagship terminal', text: 'A building so good that people fly just to see it.', gain: 'Demand on all your routes +2% per stage', days: 100, cost: [250e6, 1.5e9, 6e9] },
   ];
 
   const CITY_EVENTS = [
@@ -39,6 +43,12 @@
     { id: 'slump', label: 'Quiet season', mult: 0.72, days: [20, 40], text: 'Hotels in {c} report an unusually quiet season.' },
     { id: 'works', label: 'Runway works', mult: 0.8, days: [14, 30], text: 'Runway works in {c} cause long queues. Some passengers stay away.' },
     { id: 'storm', label: 'Storm closure', closed: true, days: [1, 3], text: 'A severe storm closes {c} airport. Flights are cancelled.', end: '{c} airport reopens after the storm.' },
+    { id: 'concert', label: 'Stadium concerts', mult: 1.5, days: [4, 8], text: 'The biggest band in the world plays a week of shows in {c}. Flights are filling up.', end: 'The last encore in {c} is over.' },
+    { id: 'cruise', label: 'Cruise season', mult: 1.22, days: [40, 70], text: 'Cruise ships start sailing from {c}, and passengers fly in to meet them.' },
+    { id: 'summit', label: 'World summit', mult: 1.28, days: [5, 10], text: 'Leaders meet in {c}. So do their staff, the press and everyone else.' },
+    { id: 'unrest', label: 'Street protests', mult: 0.62, days: [6, 14], text: 'Large protests in {c} make travellers think twice.', end: 'Things are calm again in {c}.' },
+    { id: 'power', label: 'Power cut', closed: true, days: [1, 1], text: 'The lights go out at {c} airport. Nothing can take off or land.', end: 'The power is back in {c}.' },
+    { id: 'flood', label: 'Flooding', closed: true, days: [2, 4], text: 'Heavy rain floods the runway in {c}.', end: 'The runway in {c} is dry again.' },
     { id: 'fog', label: 'Fog closure', closed: true, days: [1, 2], text: 'Thick fog shuts {c} airport.', end: 'The fog lifts and {c} airport reopens.' },
   ];
 
@@ -75,38 +85,15 @@
     { id: 'turn', name: 'Pit crew', text: 'Turnarounds are 4% quicker, so aircraft can fly more.', icon: 'clock' },
     { id: 'fame', name: 'Household name', text: 'New cities get to know you 20% faster.', icon: 'star' },
     { id: 'cargo', name: 'Heavy lifters', text: 'Cargo demand rises 5% on every route.', icon: 'package' },
+    { id: 'calm', name: 'Cool head', text: 'Paying your way out of a tricky decision costs 8% less.', icon: 'scale' },
+    { id: 'wx', name: 'Storm riders', text: '6% fewer flights are lost to storms, strikes and other events.', icon: 'tornado' },
     { id: 'build', name: 'Master builder', text: 'Hubs, extensions and route launches cost 6% less.', icon: 'warehouse' },
   ];
   // The title you hold from each level.
-  const RANKS = [[1, 'Bush operator'], [3, 'Local airline'], [6, 'Regional carrier'], [10, 'National carrier'], [15, 'International airline'], [20, 'Flag carrier'], [26, 'Global giant'], [33, 'Living legend']];
+  const RANKS = [[1, 'Bush operator'], [3, 'Local airline'], [6, 'Regional carrier'], [10, 'National carrier'], [15, 'International airline'], [20, 'Flag carrier'], [26, 'Global giant'], [33, 'Living legend'], [39, 'Empire of the air'], [45, 'Ruler of the skies']];
 
-  const last = S => S.hist[S.hist.length - 1];
-  const profit = (S, Sim) => S.hist.length ? Sim.profitOf(last(S)) : 0;
-  const regions = (S, Sim) => new Set(S.routes.flatMap(r => [Sim.AP[r.a].region, Sim.AP[r.b].region])).size;
-  const GOALS = [
-    { id: 'route', name: 'Open your first route', how: 'Click a city on the globe, then Plan a route.', test: S => S.routes.length > 0, reward: 0 },
-    { id: 'plane', name: 'Get your first aircraft', how: 'The route planner suggests which ones would do well.', test: S => S.planes.length > 0, reward: 0 },
-    { id: 'fly', name: 'Carry 1,000 passengers', how: 'Put an aircraft on a route and let time run.', test: S => S.stats.pax >= 1000, reward: 3e5 },
-    { id: 'black', name: 'Finish a week in profit', how: 'Watch load factors in Routes, and keep aircraft busy.', test: (S, Sim) => S.hist.length > 0 && profit(S, Sim) > 0, reward: 5e5 },
-    { id: 'three', name: 'Fly three routes', how: 'Use the spare hours of an aircraft you already have.', test: S => S.routes.filter(r => r.last && r.last.flights).length >= 3, reward: 5e5 },
-    { id: 'jet', name: 'Fly a jet', how: 'Any regional jet, narrow-body or larger.', test: (S, Sim) => S.planes.some(p => Sim.TYPE[p.type].cat !== 'prop' && p.rot.length), reward: 5e5 },
-    { id: 'freight', name: 'Put freight first', how: 'Fly a freighter, or take the seats out of a passenger jet.', test: (S, Sim) => S.planes.some(p => p.rot.length && Sim.mainDeck(Sim.TYPE[p.type], p.cfg)), reward: 1e6 },
-    { id: 'region', name: 'Reach a second region', how: 'Open a route to another part of the world.', test: (S, Sim) => regions(S, Sim) >= 2, reward: 1e6 },
-    { id: 'm1', name: 'Earn $1M profit in a week', how: 'Bigger aircraft on busier routes.', test: (S, Sim) => profit(S, Sim) >= 1e6, reward: 2e6 },
-    { id: 'fleet10', name: 'Run ten aircraft', how: 'Leasing is quick. Buying is cheaper in the long run.', test: S => S.planes.length >= 10, reward: 2e6 },
-    { id: 'long', name: 'Fly 10,000 km non-stop', how: 'You’ll need a wide-body and a big city at each end.', test: S => S.stats.longest >= 10000, reward: 2e6 },
-    { id: 'rep', name: 'Reach a reputation of 70', how: 'Better service, comfort and punctuality at headquarters.', test: S => S.rep >= 70, reward: 3e6 },
-    { id: 'hub2', name: 'Open a second hub', how: 'Pick any city and press Open a hub.', test: S => Object.keys(S.hubs).length >= 2, reward: 5e6 },
-    { id: 'mil', name: 'Carry a million passengers', how: 'Keep growing.', test: S => S.stats.pax >= 1e6, reward: 1e7 },
-    { id: 'm10', name: 'Earn $10M profit in a week', how: 'A connected hub feeds every route on it.', test: (S, Sim) => profit(S, Sim) >= 1e7, reward: 1.5e7 },
-    { id: 'kt50', name: 'Carry 50,000 tonnes of cargo', how: 'Chase the cargo rushes on the map.', test: S => S.stats.tonnes >= 5e4, reward: 8e6 },
-    { id: 'both', name: 'Earn $5M from cargo in a week', how: 'Freighters between big cargo cities, above all in a boom.', test: S => S.hist.length > 0 && last(S).rev.c >= 5e6, reward: 1e7 },
-    { id: 'cities50', name: 'Serve 50 cities', how: 'Smaller cities need smaller aircraft.', test: S => new Set(S.routes.flatMap(r => [r.a, r.b])).size >= 50, reward: 2e7 },
-    { id: 'world', name: 'Fly to all nine regions', how: 'Oceania, three parts of Asia, the Middle East, Africa, Europe and both Americas.', test: (S, Sim) => regions(S, Sim) >= 9, reward: 3e7 },
-    { id: 'top10', name: 'Enter the world top ten', how: 'Ranked by passengers a week in World.', test: (S, Sim) => S.hist.length > 0 && Sim.league(S).findIndex(a => a.you) < 10, reward: 3e7 },
-    { id: 'giant', name: 'Run a hundred aircraft', how: 'You’ll want more than one hub.', test: S => S.planes.length >= 100, reward: 5e7 },
-    { id: 'first', name: 'Become the world’s biggest airline', how: 'Carry more passengers than any rival.', test: (S, Sim) => S.hist.length > 0 && Sim.league(S)[0].you, reward: 0 },
-  ];
+  // The medals live in goals.js
+  const { GOALS, GROUPS } = typeof module === 'object' && module.exports ? require('./goals.js') : root.MEDALS;
 
   const REGIONS = { OC: 'Oceania', SE: 'Southeast Asia', EA: 'East Asia', SA: 'South and Central Asia', ME: 'Middle East', AF: 'Africa', EU: 'Europe', NA: 'North America', LA: 'Latin America' };
 
@@ -124,6 +111,6 @@
     ['#4c5a12', '#f4d84f', 'Olive'],
   ];
 
-  const out = { RIVALS, PROJECTS, CITY_EVENTS, CARGO_EVENTS, FREIGHT, ECONOMY, GOALS, REGIONS, LIVERIES, PERKS, RANKS };
+  const out = { RIVALS, PROJECTS, CITY_EVENTS, CARGO_EVENTS, FREIGHT, ECONOMY, GOALS, GROUPS, REGIONS, LIVERIES, PERKS, RANKS };
   if (typeof module === 'object' && module.exports) module.exports = out; else root.CONTENT = out;
 })(this);

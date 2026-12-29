@@ -8,6 +8,7 @@ const out = process.argv[2];
   p.on('pageerror', e => bad.push('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error') bad.push(m.text()); });
   const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad.push(what); }, press = s => p.locator(s).first().click({ timeout: 3000 }), get = (f, x) => p.evaluate(f, x), pick = (s, v) => p.locator(s).first().selectOption(v);
   const slide = (s, v) => p.locator(s).first().evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), shot = n => out && p.screenshot({ path: path.join(out, `act-${n}.png`) });
+  await p.addInitScript(() => { if (!localStorage.getItem('airline-manager-prefs')) localStorage.setItem('airline-manager-prefs', '{"ask":false}'); });   // no pop-up questions in the middle of a check
   await p.goto('file:///' + path.resolve(__dirname, '../index.html').replace(/\\/g, '/')); await p.waitForTimeout(400);
   await press('#setup [data-do=step][data-v=paint]'); await p.fill('[data-in=name]', 'Queen Charlotte Sound Airw'); await slide('[data-in=lp]', '#ffe600'); await slide('[data-in=la]', '#0a2a66'); await p.waitForTimeout(300); await shot('light-setup'); await press('#setup footer [data-v=home]'); await press('#setup footer [data-v=money]'); await press('[data-do=diff][data-v=free]');
   await press('[data-do=start]'); await p.waitForTimeout(1300);

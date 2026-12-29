@@ -15,6 +15,7 @@ const phone = kind === 'phone';
   const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad.push(what); };
   const press = s => p.locator(s).first().click({ timeout: 5000 });
   const wide = () => p.evaluate(() => { const o = []; if (document.documentElement.scrollWidth > innerWidth) o.push('page'); for (const s of ['#dock', '#page', '#top', '#setup']) { const e = document.querySelector(s); if (e && !e.hidden && e.scrollWidth > e.clientWidth + 1) o.push(s); } return o.join(); });
+  await p.addInitScript(() => { if (!localStorage.getItem('airline-manager-prefs')) localStorage.setItem('airline-manager-prefs', '{"ask":false}'); });   // no pop-up questions in the middle of a check
   await p.goto('file:///' + path.resolve(__dirname, '../index.html').replace(/\\/g, '/')); await p.waitForTimeout(1500);
   await shot('title'); check(!(await wide()), 'the title screen fits the window ' + await wide());
   await press('#setup [data-do=step][data-v=paint]'); await p.waitForTimeout(500); await p.fill('[data-in=name]', 'Harbour Air Lines'); await press('[data-do=colour] >> nth=0'); await shot('paint'); check(!(await wide()), 'the paint shop fits ' + await wide());

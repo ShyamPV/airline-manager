@@ -52,7 +52,7 @@ act.start = () => {
 };
 act.resume = () => { const S = savedGame(); if (S) begin(S); else toast('That save could not be opened.', 'no'); };
 function begin(S) {
-  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view.hub = S.home;
+  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view.hub = S.home; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
   $('#app').className = 'play'; GameMap.opt.plain = false; morph($('#setup'), ''); morph($('#hero'), ''); GameMap.opt.idle = false; GameMap.state = S; GameMap.opt.night = ui.prefs.night; GameMap.opt.rivals = ui.prefs.rivals; paint(S.livery); GameMap.setMode(ui.prefs.globe ? 'globe' : 'flat'); GameMap.focus(S.home, 1.4, 1200); ui.dirty = true;
 }
 function openSetup() {
@@ -63,7 +63,7 @@ function openSetup() {
 
 // ---------- saving ----------
 function store() { if (ui.S) try { localStorage.setItem(SAVE, Sim.save(ui.S)); ui.savedAt = performance.now(); } catch (e) { if (!ui.warned) { ui.warned = true; toast('The browser won’t let the game save. Use a backup in Settings.', 'no'); } } }
-act.settings = () => dialog(`<h2>Settings</h2>${[['night', 'Show day and night'], ['sound', 'Sound'], ['rivals', 'Show rival routes on the map']].map(([k, v]) => `<label class="check"><input type="checkbox" data-ch="pref" data-v="${k}"${ui.prefs[k] ? ' checked' : ''}><span>${v}</span></label>`).join('')}
+act.settings = () => dialog(`<h2>Settings</h2>${[['night', 'Show day and night'], ['sound', 'Sound'], ['rivals', 'Show rival routes on the map'], ['ask', 'Pause and ask when a decision comes up']].map(([k, v]) => `<label class="check"><input type="checkbox" data-ch="pref" data-v="${k}"${ui.prefs[k] ? ' checked' : ''}><span>${v}</span></label>`).join('')}
   <h3>Backup</h3><p class="mute">The game saves in this browser by itself. A backup file lets you move it or keep a copy.</p><div class="row">${btn('Save a backup file', 'export')}${btn('Load a backup', 'import')}</div>
   <h3>Keys</h3><p class="keys"><kbd>Space</kbd> pause <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> speed <kbd>/</kbd> find <kbd>N</kbd> new route <kbd>M</kbd> map <kbd>G</kbd> globe or flat <kbd>Esc</kbd> close</p>
   <h3>Credits</h3><p class="mute">Map: Natural Earth. Airports: OurAirports. Typeface: Archivo. Icons: Lucide. Rival airlines are invented, and traffic and money figures are simplified.</p>
@@ -106,7 +106,7 @@ act.pays = () => { ui.prefs.pays = !ui.prefs.pays; savePrefs(); };
 const payFrom = S => ui.sel && ui.sel.kind === 'plan' && ui.plan ? ui.plan.a : S.hubs[ui.from] ? ui.from : S.home;
 function payTick(S) {
   const o = GameMap.opt; if (!ui.prefs.pays) { o.pays = null; ui.payKey = ''; return; }
-  const from = payFrom(S), key = [from, S.frt.id, S.econ.id, S.hubs[from].gates, Sim.date(S).getUTCMonth(), S.events.map(e => e.city + e.id).join('.')].join();
+  const from = payFrom(S), key = [from, S.frt.id, S.econ.id, S.hubs[from].gates, Sim.date(S).getUTCMonth(), S.events.map(e => e.city + e.id).join('.'), S.world.filter(e => !e.path).map(e => e.n).join('.')].join();
   if (ui.payKey !== key) { if (!o.pays || ui.payHub !== from) o.pays = new Map(); ui.payKey = key; ui.payHub = from; ui.payAt = 0; }
   const list = ui.payList || (ui.payList = Sim.AIRPORTS.slice().sort((a, b) => b.pax + b.cargo - a.pax - a.cargo));
   for (let k = 0; k < 30 && ui.payAt < list.length; k++) { const c = list[ui.payAt++].code; if (c === from) continue; const v = Sim.pays(S, from, c), p = v.pax || 0, q = v.cargo || 0; o.pays.set(c, p <= 0 && q <= 0 ? 'none' : q > p ? 'cargo' : 'pax'); }
@@ -119,7 +119,7 @@ function drawFrame() {
     <div class="clock"><div class="when"><b><i>${dayName(d)}</i> ${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} <i>${d.getUTCFullYear()}</i></b><span class="payday" data-tip="Payday is on Monday, ${dow === 6 ? 'tomorrow' : `in ${7 - dow} days`}">${Array.from({ length: 7 }, (_, i) => `<i class="${i < dow ? 'on' : i === dow ? 'now' : ''}"></i>`).join('')}${coin()}</span></div>
       <div class="speed" role="group" aria-label="Speed">${[['pause', 'Pause (Space)'], ['play', 'Normal speed (1)'], ['fast-forward', 'Fast (2)']].map(([i, t], v) => `<button type="button" data-do="speed" data-v="${v}" aria-pressed="${ui.speed === v}" aria-label="${t}" data-tip="${t}">${icon(i)}</button>`).join('')}<button type="button" class="max" data-do="speed" data-v="3" aria-pressed="${ui.speed === 3}" aria-label="Very fast (3)" data-tip="Very fast (3)">Max</button></div></div>
     <div class="res"><button type="button" class="cash${S.cash < 0 ? ' neg' : ''}" data-do="page" data-v="money" data-tip="This week so far: ${money(Sim.profitOf(S.wk), true)}">${coin()}<b data-live="cash"></b>${last ? `<small class="${cls(prof)}">${money(prof, true)}</small>` : ''}</button><button type="button" class="stat mk" data-do="market" data-tip="World market against a normal week\nPassenger demand ${vsNormal(Sim.paxIndex(S))}\nCargo rates ${vsNormal(Sim.cargoIndex(S))}" aria-label="Passenger demand ${vsNormal(Sim.paxIndex(S))}, cargo rates ${vsNormal(Sim.cargoIndex(S))}">${sideTag('pax')}<b>${vsNormal(Sim.paxIndex(S))}</b>${sideTag('cargo')}<b>${vsNormal(Sim.cargoIndex(S))}</b></button><button type="button" class="stat" data-do="page" data-v="company" data-tip="Reputation, ${(S.rep / 20).toFixed(1)} of 5 stars">${icon('star')}<b>${(S.rep / 20).toFixed(1)}</b></button><button type="button" class="stat" data-do="page" data-v="world" data-tip="World league position">${icon('trophy')}<b>${rank}</b></button><button type="button" class="gear" data-do="settings" aria-label="Settings" data-tip="Settings">${icon('settings')}</button></div>`);
-  const idle = S.planes.filter(p => !p.rot.length && !p.check).length, full = Object.keys(S.hubs).some(c => Sim.departures(S, c) >= Sim.gateCap(S, c) * 0.97), ready = S.quests.filter(z => z.done).length + (S.perkPts ? 1 : 0), map = ui.page === 'map';
+  const idle = S.planes.filter(p => !p.rot.length && !p.check).length, full = Object.keys(S.hubs).some(c => Sim.departures(S, c) >= Sim.gateCap(S, c) * 0.97), ready = S.quests.filter(z => z.done).length + (S.perkPts ? 1 : 0) + (!S.trial && S.trialOffer && Live.trialOpen(S) && ui.trialSeen !== S.trialOffer.t ? 1 : 0), map = ui.page === 'map';
   morph($('#nav'), NAV.map(([id, name]) => {
     if (id === 'map') return map ? `<button type="button" class="go" data-do="newroute" aria-label="New route">${gicon('newroute')}<span>New route</span></button>` : `<button type="button" class="go" data-do="page" data-v="map" aria-label="Back to the map">${gicon('map')}<span>World</span></button>`;
     const n = id === 'fleet' ? idle : id === 'journal' ? ready : 0;
@@ -130,8 +130,8 @@ function drawFrame() {
   if (map) {
     if (!$('#find').firstChild) morph($('#find'), searchBox());
     morph($('#tools'), `<button type="button" data-do="zoom" data-v="1.5" aria-label="Zoom in">${icon('plus')}</button><button type="button" data-do="zoom" data-v="0.667" aria-label="Zoom out">${icon('minus')}</button><button type="button" data-do="globe" aria-label="${ui.prefs.globe ? 'Flat map' : 'Globe'} (G)" data-tip="${ui.prefs.globe ? 'Flat map' : 'Globe'} (G)">${icon(ui.prefs.globe ? 'map' : 'globe')}</button><button type="button" data-do="rivals" aria-pressed="${ui.prefs.rivals}" aria-label="Rival routes" data-tip="Rival routes">${icon('eye')}</button><button type="button" data-do="pays" aria-pressed="${!!ui.prefs.pays}" aria-label="Passengers or cargo, city by city" data-tip="Passengers or cargo, city by city">${icon('package')}</button>`);
-    const g = CONTENT.GOALS.find(q => !S.done.includes(q.id)), qs = S.quests.slice().sort((a, b) => b.done - a.done);
-    morph($('#quests'), `<ul class="quests${ui.questsOpen ? ' open' : ''}">${qs.filter(z => z.done).map(z => questRow(S, z)).join('')}${g ? `<li class="quest goal" data-k="g${g.id}"><span class="qi">${icon('target')}</span><div><b>${g.name}</b><small>${g.how}</small></div>${g.reward ? `<span class="prize">${coin()}${money(g.reward)}</span>` : ''}</li>` : ''}${qs.filter(z => !z.done).map(z => questRow(S, z)).join('')}</ul>${qs.length ? `<button type="button" class="moreq" data-do="quests" aria-expanded="${!!ui.questsOpen}">${ui.questsOpen ? 'Show one' : `${many(qs.length + (g ? 1 : 0), 'goal')}`}${icon(ui.questsOpen ? 'chevron-up' : 'chevron-down')}</button>` : ''}`);
+    const N = nextGoal(S), g = N && N.g, qs = S.quests.slice().sort((a, b) => b.done - a.done);
+    morph($('#quests'), `${askCard(S)}<ul class="quests${ui.questsOpen ? ' open' : ''}">${qs.filter(z => z.done).map(z => questRow(S, z)).join('')}${g ? `<li class="quest goal" data-k="g${g.id}"><span class="qi">${icon('target')}</span><div><b>${g.name}</b>${N.m || `<small>${g.how}</small>`}</div>${g.reward ? `<span class="prize">${coin()}${money(g.reward)}</span>` : ''}</li>` : ''}${trialRow(S)}${qs.filter(z => !z.done).map(z => questRow(S, z)).join('')}</ul><div class="qbar">${qs.length || S.trial ? `<button type="button" class="moreq" data-do="quests" aria-expanded="${!!ui.questsOpen}">${ui.questsOpen ? 'Show one' : `${many(qs.length + (g ? 1 : 0) + (S.trial ? 1 : 0), 'goal')}`}${icon(ui.questsOpen ? 'chevron-up' : 'chevron-down')}</button>` : ''}${eventList(S)}</div>`);
   }
 }
 // Opening or closing the side panel changes how many cards fit in a row. Keep the one you clicked where it is on screen.
@@ -160,7 +160,7 @@ function drawAll() {
   if (ui.page !== 'map') { if (page.dataset.v !== ui.page) { page.dataset.v = ui.page; page.classList.remove('in'); void page.offsetWidth; page.classList.add('in'); } morph(page, pageView[ui.page](S)); } else if (page.dataset.v) { morph(page, ''); page.dataset.v = ''; }
   settle();
   // map
-  const o = GameMap.opt; o.sel = ui.sel ? ui.sel.kind === 'new' ? { city: ui.from } : { [ui.sel.kind]: ui.sel.id } : null; o.preview = null; o.range = null; o.calm = ui.speed === 3;
+  const o = GameMap.opt; o.sel = ui.sel ? ui.sel.kind === 'new' ? { city: ui.from } : { [ui.sel.kind]: ui.sel.id } : null; o.preview = null; o.range = null; o.calm = ui.speed === 3; o.event = ui.sel && ui.sel.kind === 'event' ? eventAbout(S, ui.sel.id) : null;
   if (ui.sel && ui.sel.kind === 'plan' && ui.plan) { const P = ui.plan, t = P.how === 'fleet' ? (Sim.planeById(S, P.plane) || {}).type : P.type; o.sel = P.add ? { route: P.add } : null; o.preview = { a: P.a, b: P.b }; if (t) o.range = { code: P.a, km: TYPE[t].range }; }
   // After choosing a hub in a city's panel, draw the route it would make
   if (ui.sel && ui.sel.kind === 'city' && ui.fromFor === ui.sel.id && S.hubs[ui.from] && ui.from !== ui.sel.id && !Sim.findRoute(S, ui.from, ui.sel.id)) o.preview = { a: ui.from, b: ui.sel.id };
@@ -195,7 +195,7 @@ GameMap.on.click = t => {
   if (!ui.S) { if (t && t.city) pickHome(t.city); return; }
   if (!t) { if (ui.sel && ui.sel.kind !== 'plan') select(null, true); }
   else if (t.city) { const P = ui.plan; if (ui.sel && ui.sel.kind === 'plan' && P && !P.add && t.city !== P.a && !ui.S.hubs[t.city]) act.plan({ a: P.a, b: t.city }); else if (ui.sel && ui.sel.kind === 'new' && !ui.S.hubs[t.city] && !Sim.findRoute(ui.S, ui.from, t.city)) act.plan({ a: ui.from, b: t.city }); else select({ kind: 'city', id: t.city }); }
-  else if (t.plane) select({ kind: 'plane', id: t.plane }); else if (t.route) select({ kind: 'route', id: t.route });
+  else if (t.event) act.event({ id: t.event }); else if (t.plane) select({ kind: 'plane', id: t.plane }); else if (t.route) select({ kind: 'route', id: t.route });
   Sound.tap(); drawAll();
 };
 GameMap.on.hover = (t, x, y) => {
@@ -203,9 +203,10 @@ GameMap.on.hover = (t, x, y) => {
   const S = ui.S, r = $('#map').getBoundingClientRect(); let h = '';
   if (t.city) {
     const A = AP[t.city]; h = `<b>${esc(A.city)}</b> ${t.city}<br>${esc(A.country)}`;
-    if (S) { const hub = S.hubs[t.city], from = hub ? null : ui.from && S.hubs[ui.from] ? ui.from : S.home, e = S.events.find(q => q.city === t.city), old = from && Sim.findRoute(S, from, t.city); h += hub ? '<br>Your hub' : `<br>${km(Sim.dist(from, t.city))} from ${esc(city(from))}, ${num(Sim.market(from, t.city).total)} travellers a week`; if (old) h += `<br>You fly here ${Sim.X(S).freq.get(old.id)} times a week`; if (e) h += `<br>${e.label}${e.cargo ? `: cargo pays ${Math.round((e.cargo - 1) * 100)}% more` : ''}`; if (!hub && !old) { const v = Sim.pays(S, from, t.city), say = (n, q) => q === undefined ? '' : `<br>${n} ${money(q, true)} a week`; h += v.pax === undefined && v.cargo === undefined ? '<br>Too far for any aircraft from there' : say('Passengers', v.pax) + say('Cargo', v.cargo); } }
+    if (S) { const hub = S.hubs[t.city], from = hub ? null : ui.from && S.hubs[ui.from] ? ui.from : S.home, e = S.events.find(q => q.city === t.city), old = from && Sim.findRoute(S, from, t.city); h += hub ? '<br>Your hub' : `<br>${km(Sim.dist(from, t.city))} from ${esc(city(from))}, ${num(Sim.market(from, t.city).total)} travellers a week`; if (old) h += `<br>You fly here ${Sim.X(S).freq.get(old.id)} times a week`; if (e) h += `<br>${e.label}${e.cargo ? `: cargo pays ${Math.round((e.cargo - 1) * 100)}% more` : ''}`; for (const q of cityWorld(S, t.city)) h += `<br>${esc(q.label)}`; if (!hub && !old) { const v = Sim.pays(S, from, t.city), say = (n, q) => q === undefined ? '' : `<br>${n} ${money(q, true)} a week`; h += v.pax === undefined && v.cargo === undefined ? '<br>Too far for any aircraft from there' : say('Passengers', v.pax) + say('Cargo', v.cargo); } }
     else h += `<br>${num(A.pax, 1)} million passengers a year`;
-  } else if (t.plane) { const p = Sim.planeById(S, t.plane), w = p && Sim.where(S, p); if (p) h = `<b>${p.reg}</b> ${esc(TYPE[p.type].name)}${w.a ? `<br>${esc(city(w.a))} to ${esc(city(w.b))}<br>${hrs(Math.max(0, w.arr - S.t))} to go` : ''}`; }
+  } else if (t.event) { const e = eventAbout(S, t.event); if (e) h = `<b>${esc(e.label)}</b><br>${daysLeft(S, e.until)}`; }
+  else if (t.plane) { const p = Sim.planeById(S, t.plane), w = p && Sim.where(S, p); if (p) h = `<b>${p.reg}</b> ${esc(TYPE[p.type].name)}${w.a ? `<br>${esc(city(w.a))} to ${esc(city(w.b))}<br>${hrs(Math.max(0, w.arr - S.t))} to go` : ''}`; }
   else if (t.route) { const q = Sim.routeById(S, t.route); h = `<b>${esc(city(q.a))} to ${esc(city(q.b))}</b><br>${Sim.X(S).freq.get(q.id)} trips a week${q.last && q.last.flights ? `<br>${money(q.last.profit, true)} last week` : ''}`; }
   showTip(h, x + r.left, y + r.top);
 };
@@ -223,7 +224,7 @@ function frame(now) {
   const S = ui.S;
   if (S) {
     if (ui.speed && !S.over && !$('#dlg').open) Sim.step(S, dt * SPEEDS[ui.speed]);
-    swapTick(S); if (ui.page === 'map') payTick(S);
+    askTick(S); swapTick(S); if (ui.page === 'map') payTick(S);
     if (S.news.length && S.news[0].id > ui.seen) { for (const n of S.news.filter(q => q.id > ui.seen).slice(0, 3).reverse()) if (!['route', 'goal'].includes(n.kind) && (ui.speed < 3 || n.kind === 'bad')) toast(n.text, n.kind, n.ref); ui.seen = S.news[0].id; }
     const busy = S.planes.length > 200 ? 700 : 260;
     if (ui.dirty || (ui.speed && now - drawn > busy)) { drawn = now; ui.dirty = false; drawAll(); }
