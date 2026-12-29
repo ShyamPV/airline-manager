@@ -1,0 +1,981 @@
+# code|city|passengers a year (millions, roughly, whole metro area for multi-airport cities)|leisure 0-10|business 0-10|cargo 0-10
+@OC
+AKL|Auckland|21|5|5|3
+WLG|Wellington|6|3|6|1
+CHC|Christchurch|7|6|3|1
+ZQN|Queenstown|2.5|9|1|0
+DUD|Dunedin|1|3|2|0
+NSN|Nelson|1|5|2|0
+SYD|Sydney|44|6|8|5
+MEL|Melbourne|36|5|7|4
+BNE|Brisbane|24|6|5|3
+PER|Perth|16|5|5|2
+ADL|Adelaide|8.5|4|4|1
+CNS|Cairns|5|9|1|1
+OOL|Gold Coast|6.5|9|1|0
+HBA|Hobart|2.8|6|2|0
+DRW|Darwin|2|5|3|1
+CBR|Canberra|3.2|2|7|0
+NAN|Nadi|2.6|9|1|1
+APW|Apia|0.5|7|1|0
+TBU|Nuku'alofa|0.4|6|1|0
+RAR|Rarotonga|0.4|9|0|0
+PPT|Papeete|1.5|9|1|1
+NOU|Nouméa|0.7|6|3|1
+VLI|Port Vila|0.3|8|1|0
+POM|Port Moresby|1.4|1|4|1
+GUM|Guam|3|8|2|1
+ROT|Rotorua|0.3|8|1|0
+NPE|Napier|0.8|4|3|1
+PMR|Palmerston North|0.7|2|4|2
+NPL|New Plymouth|0.5|3|3|0
+IVC|Invercargill|0.4|3|2|0
+TRG|Tauranga|0.5|5|3|1
+HLZ|Hamilton|0.4|2|4|1
+TSV|Townsville|1.7|5|4|1
+MKY|Mackay|0.9|3|5|1
+ROK|Rockhampton|0.6|2|4|0
+MCY|Sunshine Coast|1.7|9|1|0
+NTL|Newcastle NSW|1.3|3|5|0
+LST|Launceston|1.4|6|2|0
+ASP|Alice Springs|0.6|7|2|0
+AYQ|Uluru|0.3|10|0|0
+BME|Broome|0.5|9|1|0
+KTA|Karratha|0.7|0|8|2
+PHE|Port Hedland|0.5|0|8|2
+KGI|Kalgoorlie|0.4|0|7|1
+HTI|Hamilton Island|0.5|10|0|0
+HIR|Honiara|0.4|3|3|1
+LAE|Lae|0.5|1|5|3
+FUN|Funafuti|0.1|4|1|0
+TRW|Tarawa|0.1|3|1|1
+MAJ|Majuro|0.2|4|1|1
+ROR|Koror|0.3|9|0|0
+SPN|Saipan|1.2|9|1|1
+INU|Nauru|0.1|2|2|1
+BOB|Bora Bora|0.4|10|0|0
+IUE|Niue|0.1|7|0|0
+@SE
+SIN|Singapore|68|5|9|8
+KUL|Kuala Lumpur|60|5|6|5
+PEN|Penang|8|6|4|5
+BKI|Kota Kinabalu|8|7|2|1
+BKK|Bangkok|90|8|6|6
+HKT|Phuket|17|9|1|1
+CNX|Chiang Mai|9|8|2|0
+CGK|Jakarta|62|3|7|5
+SUB|Surabaya|15|2|4|1
+DPS|Bali|24|10|1|1
+MNL|Manila|50|4|5|4
+CEB|Cebu|12|8|3|2
+SGN|Ho Chi Minh City|41|5|6|5
+HAN|Hanoi|30|5|5|5
+DAD|Da Nang|13|9|2|0
+PNH|Phnom Penh|5|5|3|2
+RGN|Yangon|4|3|3|1
+VTE|Vientiane|1.5|4|3|0
+BWN|Bandar Seri Begawan|1.5|2|3|1
+LGK|Langkawi|3|10|1|0
+KCH|Kuching|5.5|5|4|1
+JHB|Johor Bahru|4|3|5|2
+MYY|Miri|2.4|3|5|1
+USM|Koh Samui|2.7|10|0|0
+HDY|Hat Yai|3.5|4|3|1
+KBV|Krabi|3.5|10|0|0
+UTP|Pattaya|2|9|2|2
+CEI|Chiang Rai|2.5|8|1|0
+KNO|Medan|8|3|5|2
+UPG|Makassar|11|4|4|2
+BPN|Balikpapan|6|1|7|2
+PLM|Palembang|4|2|4|1
+PKU|Pekanbaru|4|2|5|1
+YIA|Yogyakarta|4.5|7|3|0
+LOP|Lombok|2.8|9|1|0
+MDC|Manado|2.5|7|2|1
+DJJ|Jayapura|1.7|2|4|3
+PNK|Pontianak|3.5|2|4|1
+DVO|Davao|4.5|4|4|2
+ILO|Iloilo|2.7|4|3|1
+CRK|Clark|2.4|4|4|5
+KLO|Boracay|2.5|10|0|0
+PPS|Puerto Princesa|2|9|1|0
+PQC|Phu Quoc|5|10|0|0
+CXR|Nha Trang|8|10|1|0
+HPH|Haiphong|3|3|5|4
+HUI|Hue|2|8|1|0
+DLI|Da Lat|2.2|8|1|0
+MDL|Mandalay|1.3|6|2|1
+LPQ|Luang Prabang|0.8|10|0|0
+SAI|Siem Reap|2.5|10|0|0
+DIL|Dili|0.3|3|2|1
+@EA
+HND|Tokyo|125|5|10|9
+KIX|Osaka|45|7|7|6
+NGO|Nagoya|12|4|6|3
+CTS|Sapporo|23|7|3|1
+FUK|Fukuoka|25|5|5|2
+OKA|Okinawa|20|9|1|2
+ICN|Seoul|95|5|9|10
+PUS|Busan|16|5|4|1
+CJU|Jeju|29|9|1|0
+PVG|Shanghai|124|4|10|10
+PEK|Beijing|115|4|10|6
+CAN|Guangzhou|76|3|7|7
+SZX|Shenzhen|59|3|8|6
+CKG|Chongqing|48|4|4|2
+XIY|Xi'an|47|5|4|1
+KMG|Kunming|47|6|3|1
+HGH|Hangzhou|48|5|6|3
+WUH|Wuhan|31|3|5|1
+XMN|Xiamen|27|5|5|2
+TAO|Qingdao|26|5|4|1
+HRB|Harbin|23|4|2|0
+URC|Ürümqi|26|4|3|1
+SYX|Sanya|21|10|1|0
+HKG|Hong Kong|60|5|9|10
+MFM|Macau|8|8|2|1
+TPE|Taipei|48|5|7|8
+KHH|Kaohsiung|7|4|3|1
+UBN|Ulaanbaatar|2.2|3|3|0
+TFU|Chengdu|75|6|7|5
+NKG|Nanjing|30|4|7|5
+CSX|Changsha|31|5|6|3
+CGO|Zhengzhou|28|3|6|8
+EHU|Ezhou|1.2|1|3|10
+TSN|Tianjin|20|3|6|4
+DLC|Dalian|17|5|5|3
+SHE|Shenyang|22|3|6|3
+CGQ|Changchun|15|3|5|2
+KWE|Guiyang|21|6|4|2
+NNG|Nanning|15|5|4|3
+HAK|Haikou|26|9|3|2
+FOC|Fuzhou|15|4|6|3
+HFE|Hefei|13|2|6|3
+KHN|Nanchang|11|3|4|3
+TNA|Jinan|19|3|5|3
+LHW|Lanzhou|17|5|3|1
+INC|Yinchuan|9|4|3|1
+XNN|Xining|8|6|2|1
+LXA|Lhasa|5.5|9|1|0
+HET|Hohhot|13|5|3|1
+TYN|Taiyuan|15|3|4|1
+KWL|Guilin|7|10|1|0
+LJG|Lijiang|7|10|0|0
+JHG|Xishuangbanna|7|9|0|0
+WNZ|Wenzhou|12|3|6|2
+NGB|Ningbo|15|3|6|5
+SJW|Shijiazhuang|10|2|4|2
+KHG|Kashgar|3.3|5|2|1
+ZUH|Zhuhai|12|6|5|2
+WUX|Wuxi|10|3|6|4
+SDJ|Sendai|3.7|4|4|1
+HIJ|Hiroshima|3.2|6|4|1
+KOJ|Kagoshima|5.7|7|2|2
+KMJ|Kumamoto|3.4|5|3|1
+NGS|Nagasaki|3.2|6|2|0
+MYJ|Matsuyama|3.1|5|3|0
+KMQ|Komatsu|1.8|5|3|4
+KIJ|Niigata|1.2|4|3|0
+HKD|Hakodate|1.8|8|1|0
+ISG|Ishigaki|2.6|10|0|0
+MMY|Miyako|1.9|10|0|0
+KKJ|Kitakyushu|1.7|3|4|4
+TAE|Daegu|4.6|4|4|1
+CJJ|Cheongju|4|5|3|2
+RMQ|Taichung|3|4|4|1
+FNJ|Pyongyang|0.3|2|2|1
+@SA
+DEL|Delhi|78|3|7|5
+BOM|Mumbai|55|3|8|5
+BLR|Bengaluru|41|3|8|4
+HYD|Hyderabad|29|2|6|2
+MAA|Chennai|22|2|6|3
+CCU|Kolkata|21|3|4|2
+AMD|Ahmedabad|13|2|4|1
+COK|Kochi|11|5|2|1
+GOI|Goa|11|9|1|0
+DAC|Dhaka|12|1|4|3
+CMB|Colombo|9|7|3|3
+KTM|Kathmandu|8|6|2|1
+MLE|Malé|4|10|1|1
+KHI|Karachi|7|1|4|2
+LHE|Lahore|6|2|3|1
+ISB|Islamabad|6|2|4|1
+TAS|Tashkent|11|3|4|2
+ALA|Almaty|11|4|4|2
+NQZ|Astana|8|2|5|1
+TBS|Tbilisi|4.5|6|3|1
+GYD|Baku|7|3|5|5
+EVN|Yerevan|5|4|3|1
+PNQ|Pune|9.5|2|7|2
+JAI|Jaipur|5.5|7|3|1
+LKO|Lucknow|6|3|4|1
+GAU|Guwahati|6|4|3|2
+TRV|Thiruvananthapuram|4.7|6|4|2
+CCJ|Kozhikode|3.5|3|3|2
+PAT|Patna|3.7|2|3|1
+BBI|Bhubaneswar|4.7|4|4|0
+IXC|Chandigarh|4|4|4|1
+SXR|Srinagar|4.5|9|1|1
+IDR|Indore|3.8|3|5|1
+NAG|Nagpur|2.8|2|5|2
+VTZ|Visakhapatnam|2.8|4|5|1
+CJB|Coimbatore|3|3|5|1
+VNS|Varanasi|3.5|8|2|0
+ATQ|Amritsar|3.5|6|2|1
+IXZ|Port Blair|1.7|10|0|0
+IXB|Bagdogra|3.2|7|1|0
+IXL|Leh|1.3|10|0|0
+CGP|Chittagong|1.7|2|5|4
+ZYL|Sylhet|0.8|4|1|0
+PKR|Pokhara|1|9|0|0
+PBH|Paro|0.4|10|0|0
+PEW|Peshawar|1.6|2|2|1
+SKT|Sialkot|1.3|1|4|4
+MUX|Multan|1.2|2|2|1
+KBL|Kabul|1.3|1|2|3
+SKD|Samarkand|1.3|9|1|1
+NVI|Navoi|0.1|1|2|6
+BSZ|Bishkek|4.2|4|3|2
+OSS|Osh|1.7|3|1|1
+DYU|Dushanbe|1.7|3|2|1
+ASB|Ashgabat|1.3|1|4|3
+SCO|Aktau|1.4|3|5|1
+GUW|Atyrau|1.1|0|8|1
+CIT|Shymkent|1.3|2|2|1
+KUT|Kutaisi|1.7|6|1|0
+BUS|Batumi|0.8|9|1|0
+@ME
+DXB|Dubai|92|7|9|8
+AUH|Abu Dhabi|29|5|7|4
+DOH|Doha|52|4|8|9
+BAH|Bahrain|9|3|6|3
+MCT|Muscat|13|5|4|1
+KWI|Kuwait City|15|2|5|2
+RUH|Riyadh|37|2|8|3
+JED|Jeddah|49|5|5|3
+MED|Medina|10|5|1|0
+AMM|Amman|9|5|4|1
+BEY|Beirut|6|5|4|1
+BGW|Baghdad|4|1|3|1
+TLV|Tel Aviv|20|5|7|3
+SHJ|Sharjah|16|3|4|6
+DMM|Dammam|12.5|2|7|4
+AHB|Abha|4.5|7|1|0
+TUU|Tabuk|2.5|3|2|0
+GIZ|Jizan|3|3|2|0
+TIF|Taif|2|5|1|0
+SLL|Salalah|1.6|8|1|1
+BSR|Basra|1.6|1|6|2
+EBL|Erbil|2.2|3|5|2
+NJF|Najaf|3|6|0|0
+IKA|Tehran|11|4|5|3
+MHD|Mashhad|9|8|1|0
+SYZ|Shiraz|3|6|3|0
+IFN|Isfahan|2.2|6|3|0
+KIH|Kish Island|2.6|9|2|0
+TBZ|Tabriz|1.5|3|3|0
+ETM|Eilat|0.6|10|0|0
+AQJ|Aqaba|0.3|9|1|1
+RKT|Ras Al Khaimah|0.7|8|1|1
+DAM|Damascus|1|2|3|1
+ADE|Aden|0.4|1|1|1
+@AF
+CAI|Cairo|29|5|5|3
+HRG|Hurghada|10|10|0|0
+ALG|Algiers|9|2|4|1
+TUN|Tunis|7|6|3|0
+CMN|Casablanca|10|4|5|1
+RAK|Marrakesh|9|10|1|0
+DSS|Dakar|3|4|4|1
+ABJ|Abidjan|2.6|2|4|1
+ACC|Accra|3.5|3|4|1
+LOS|Lagos|7|1|6|2
+ABV|Abuja|6|1|5|0
+LAD|Luanda|3|1|5|1
+FIH|Kinshasa|1.1|1|3|1
+ADD|Addis Ababa|13|2|5|5
+NBO|Nairobi|9|5|6|5
+MBA|Mombasa|1.6|9|1|0
+EBB|Entebbe|2.2|3|3|2
+KGL|Kigali|1.3|4|4|1
+DAR|Dar es Salaam|3|4|3|1
+ZNZ|Zanzibar|2.5|10|0|0
+LUN|Lusaka|1.5|3|3|1
+HRE|Harare|1.4|3|3|1
+VFA|Victoria Falls|0.6|9|0|0
+MPM|Maputo|1.2|4|3|0
+WDH|Windhoek|1|6|2|0
+JNB|Johannesburg|21|4|7|3
+CPT|Cape Town|11|8|4|1
+DUR|Durban|5|6|3|1
+MRU|Mauritius|4|10|2|1
+RUN|Saint-Denis|2.5|7|2|0
+SEZ|Mahé|1.2|10|1|0
+TNR|Antananarivo|1.2|5|2|1
+SSH|Sharm El Sheikh|8.5|10|1|0
+LXR|Luxor|2|10|0|0
+ASW|Aswan|1.2|9|0|0
+RMF|Marsa Alam|2.2|10|0|0
+HBE|Alexandria|2.3|4|4|1
+ORN|Oran|2|3|4|1
+CZL|Constantine|1.2|2|3|0
+DJE|Djerba|2.6|10|0|0
+NBE|Enfidha|1.2|10|0|0
+AGA|Agadir|2.6|10|1|1
+FEZ|Fes|1.8|7|2|0
+TNG|Tangier|2.6|6|5|1
+NDR|Nador|1|3|1|0
+MJI|Tripoli|1.6|1|4|1
+BEN|Benghazi|1.2|1|3|1
+KRT|Khartoum|0.6|1|3|3
+NKC|Nouakchott|0.4|1|3|1
+BKO|Bamako|0.9|2|3|2
+OUA|Ouagadougou|0.6|1|4|2
+NIM|Niamey|0.4|1|3|2
+NDJ|N'Djamena|0.5|0|4|3
+COO|Cotonou|0.8|3|4|2
+LFW|Lomé|1.4|2|4|4
+FNA|Freetown|0.3|3|3|1
+ROB|Monrovia|0.3|1|3|1
+CKY|Conakry|0.6|1|4|2
+BJL|Banjul|0.5|9|1|1
+SID|Sal|1.4|10|0|0
+RAI|Praia|0.7|5|2|0
+DLA|Douala|1.6|1|6|4
+NSI|Yaoundé|0.8|1|5|1
+LBV|Libreville|0.8|2|6|3
+SSG|Malabo|0.4|0|7|1
+BZV|Brazzaville|0.7|1|5|2
+PNR|Pointe-Noire|0.6|0|7|2
+FBM|Lubumbashi|0.4|0|6|4
+KAN|Kano|0.7|1|3|3
+PHC|Port Harcourt|1.4|0|7|2
+ENU|Enugu|0.6|1|3|1
+JIB|Djibouti|0.3|2|4|4
+HGA|Hargeisa|0.4|1|2|1
+MGQ|Mogadishu|0.5|0|2|2
+ASM|Asmara|0.2|3|1|1
+JRO|Kilimanjaro|1.1|10|0|2
+MWZ|Mwanza|0.6|3|3|3
+KIS|Kisumu|0.5|3|3|1
+EDL|Eldoret|0.2|2|2|6
+BJM|Bujumbura|0.3|1|2|1
+LLW|Lilongwe|0.3|2|4|2
+BLZ|Blantyre|0.2|2|4|1
+NLA|Ndola|0.3|0|6|2
+LVI|Livingstone|0.2|10|0|0
+BUQ|Bulawayo|0.2|4|2|0
+BEW|Beira|0.3|1|4|1
+APL|Nampula|0.4|2|3|1
+GBE|Gaborone|0.5|2|6|1
+MUB|Maun|0.3|10|0|0
+WVB|Walvis Bay|0.1|6|3|2
+PLZ|Gqeberha|1.6|5|5|1
+ELS|East London|0.8|4|4|0
+GRJ|George|0.9|9|1|0
+BFN|Bloemfontein|0.4|2|4|0
+MQP|Mbombela|0.3|9|1|0
+HAH|Moroni|0.2|4|1|0
+NOS|Nosy Be|0.3|10|0|0
+TMS|São Tomé|0.1|8|1|0
+@EU
+LHR|London|170|6|10|8
+MAN|Manchester|31|5|5|1
+BHX|Birmingham|13|4|4|0
+EDI|Edinburgh|16|6|5|0
+GLA|Glasgow|8|5|3|0
+BFS|Belfast|7|4|3|0
+DUB|Dublin|35|5|7|1
+ORK|Cork|3|5|3|0
+CDG|Paris|103|6|9|8
+NCE|Nice|15|8|4|0
+LYS|Lyon|10|4|5|0
+MRS|Marseille|11|6|3|0
+TLS|Toulouse|8|4|5|0
+BOD|Bordeaux|6.5|6|3|0
+AMS|Amsterdam|67|5|8|6
+BRU|Brussels|24|4|8|5
+LUX|Luxembourg|5|2|8|9
+FRA|Frankfurt|62|3|9|9
+MUC|Munich|42|5|8|2
+BER|Berlin|25|6|6|0
+HAM|Hamburg|15|4|6|0
+DUS|Düsseldorf|20|4|7|1
+CGN|Cologne|10|3|4|8
+STR|Stuttgart|9|4|6|0
+ZRH|Zurich|31|4|9|3
+GVA|Geneva|18|5|9|1
+VIE|Vienna|32|6|6|2
+SZG|Salzburg|1.8|8|2|0
+PRG|Prague|17|7|4|0
+BUD|Budapest|18|7|4|2
+WAW|Warsaw|22|4|6|1
+KRK|Kraków|11|7|2|0
+GDN|Gdańsk|7|5|2|0
+CPH|Copenhagen|30|5|7|2
+BLL|Billund|4|6|2|1
+ARN|Stockholm|23|4|7|1
+GOT|Gothenburg|5.5|4|4|0
+OSL|Oslo|26|4|6|1
+BGO|Bergen|7|5|3|0
+TOS|Tromsø|3|8|1|0
+LYR|Longyearbyen|0.3|9|0|0
+HEL|Helsinki|16|3|6|2
+RVN|Rovaniemi|1|10|0|0
+KEF|Reykjavík|8.3|9|2|1
+TLL|Tallinn|3.4|4|4|0
+RIX|Riga|7|4|3|0
+VNO|Vilnius|4.8|4|3|0
+MAD|Madrid|66|6|8|5
+BCN|Barcelona|55|9|6|2
+PMI|Palma|33|10|1|0
+IBZ|Ibiza|9|10|0|0
+AGP|Málaga|25|10|1|0
+SVQ|Seville|9|8|2|0
+VLC|Valencia|11|8|3|0
+ALC|Alicante|18|10|0|0
+BIO|Bilbao|7|5|4|0
+TFS|Tenerife|14|10|0|0
+LPA|Gran Canaria|15|10|0|0
+LIS|Lisbon|35|8|5|2
+OPO|Porto|16|7|4|0
+FAO|Faro|10|10|0|0
+FNC|Funchal|5|10|0|0
+PDL|Ponta Delgada|2.7|9|0|0
+FCO|Rome|50|9|6|2
+MXP|Milan|40|4|9|6
+VCE|Venice|12|9|3|0
+BLQ|Bologna|11|5|4|0
+NAP|Naples|13|8|2|0
+CTA|Catania|12|8|1|0
+CAG|Cagliari|5|9|1|0
+ATH|Athens|32|8|4|1
+SKG|Thessaloniki|8|7|2|0
+HER|Heraklion|10|10|0|0
+RHO|Rhodes|7|10|0|0
+JTR|Santorini|3|10|0|0
+OTP|Bucharest|16|3|5|0
+CLJ|Cluj-Napoca|3.3|3|3|0
+SOF|Sofia|8|4|4|0
+BEG|Belgrade|8.5|3|4|0
+ZAG|Zagreb|4.3|4|4|0
+SPU|Split|3.6|9|0|0
+DBV|Dubrovnik|3|10|0|0
+TIA|Tirana|10|5|2|0
+MLA|Malta|9|8|2|0
+LCA|Larnaca|8.5|8|3|0
+IST|Istanbul|120|6|8|7
+AYT|Antalya|38|10|0|0
+ADB|İzmir|12|6|3|0
+ESB|Ankara|12|2|5|0
+SVO|Moscow|80|3|7|3
+LED|Saint Petersburg|20|6|4|1
+OVB|Novosibirsk|9|2|3|1
+VVO|Vladivostok|3|4|3|1
+NCL|Newcastle|5.2|6|5|1
+LPL|Liverpool|4.6|7|4|1
+BRS|Bristol|10.6|8|4|0
+LBA|Leeds|4.2|8|4|0
+EMA|East Midlands|4.2|7|3|8
+ABZ|Aberdeen|2.4|1|9|1
+INV|Inverness|0.8|8|2|0
+CWL|Cardiff|0.9|7|3|1
+EXT|Exeter|0.5|8|2|0
+JER|Jersey|1.6|8|6|0
+IOM|Isle of Man|0.7|5|5|0
+NQY|Newquay|0.4|10|0|0
+SNN|Shannon|2.1|7|3|2
+NOC|Knock|0.9|7|0|0
+KIR|Kerry|0.4|9|1|0
+NTE|Nantes|7|7|5|1
+BIA|Bastia|1.6|10|1|0
+AJA|Ajaccio|1.6|10|1|0
+MPL|Montpellier|2|8|3|0
+BIQ|Biarritz|1.1|10|1|0
+RNS|Rennes|0.7|4|5|1
+BES|Brest|1.1|7|3|0
+SXB|Strasbourg|1.2|5|7|0
+LIL|Lille|1.9|6|5|1
+EIN|Eindhoven|6.8|7|4|1
+RTM|Rotterdam|2.3|7|5|0
+MST|Maastricht|0.3|6|2|5
+LGG|Liège|0.3|4|2|10
+OST|Ostend|0.4|8|1|4
+LEJ|Leipzig|2.4|4|4|10
+HAJ|Hanover|5.4|6|6|2
+NUE|Nuremberg|4|6|5|1
+HHN|Frankfurt-Hahn|2|7|1|6
+DRS|Dresden|1.1|5|5|1
+BRE|Bremen|2.1|5|5|1
+FMM|Memmingen|2.9|8|2|0
+FKB|Karlsruhe|1.8|7|3|0
+BSL|Basel|8.2|6|7|3
+INN|Innsbruck|1|10|2|0
+GRZ|Graz|0.8|4|6|0
+LNZ|Linz|0.4|5|4|3
+WRO|Wrocław|4.3|5|6|0
+POZ|Poznań|3.5|5|6|1
+KTW|Katowice|6.2|7|3|3
+RZE|Rzeszów|1.1|3|3|2
+BTS|Bratislava|1.9|7|4|2
+KSC|Košice|0.7|5|3|0
+BRQ|Brno|0.7|5|5|1
+DEB|Debrecen|0.4|4|4|0
+AAL|Aalborg|1.5|4|5|0
+AAR|Aarhus|0.6|3|6|0
+FAE|Faroe Islands|0.4|9|2|1
+MMX|Malmö|1.1|4|4|2
+LLA|Luleå|1.1|4|6|0
+UME|Umeå|0.9|3|5|0
+KRN|Kiruna|0.3|9|3|0
+VBY|Visby|0.4|10|1|0
+SVG|Stavanger|4.1|2|9|1
+TRD|Trondheim|4.3|4|7|1
+BOO|Bodø|1.8|6|4|0
+AES|Ålesund|1|6|5|0
+EVE|Harstad|0.9|8|2|0
+ALF|Alta|0.4|9|1|0
+KRS|Kristiansand|1|5|5|0
+OUL|Oulu|0.9|4|6|0
+TMP|Tampere|0.3|3|5|0
+KTT|Kittilä|0.4|10|0|0
+GRX|Granada|1|9|2|0
+SDR|Santander|1.3|7|3|0
+OVD|Asturias|2|6|4|0
+SCQ|Santiago de Compostela|3.7|8|3|0
+LCG|A Coruña|1.3|5|5|0
+VGO|Vigo|1.1|4|6|1
+MAH|Menorca|4.1|10|0|0
+ACE|Lanzarote|8.8|10|1|0
+FUE|Fuerteventura|6.6|10|0|0
+SPC|La Palma|1.5|9|0|0
+ZAZ|Zaragoza|0.7|4|4|8
+VIT|Vitoria|0.3|3|3|5
+RMU|Murcia|0.9|9|1|0
+XRY|Jerez|1|8|2|0
+REU|Reus|1.2|10|0|0
+GRO|Girona|1.9|9|1|0
+LEI|Almería|0.8|8|2|0
+TER|Terceira|1.2|8|1|0
+BRI|Bari|7.3|7|4|0
+BDS|Brindisi|3.5|9|1|0
+PMO|Palermo|9|9|3|0
+OLB|Olbia|4|10|1|0
+AHO|Alghero|1.6|10|1|0
+GOA|Genoa|1.4|6|5|0
+TRN|Turin|4.7|6|7|1
+PSA|Pisa|5.5|9|3|1
+FLR|Florence|3.6|9|5|0
+VRN|Verona|3.7|8|5|0
+TRS|Trieste|1.4|5|5|0
+SUF|Lamezia Terme|2.8|8|1|0
+PSR|Pescara|0.9|7|3|0
+AOI|Ancona|0.6|6|4|1
+PEG|Perugia|0.5|8|2|0
+TPS|Trapani|1.1|9|0|0
+CFU|Corfu|4.3|10|0|0
+KGS|Kos|2.9|10|0|0
+CHQ|Chania|3.9|10|0|0
+ZTH|Zakynthos|2.2|10|0|0
+EFL|Kefalonia|0.9|10|0|0
+JMK|Mykonos|1.7|10|1|0
+MJT|Lesbos|0.5|8|0|0
+KLX|Kalamata|0.4|10|0|0
+PVK|Preveza|0.7|10|0|0
+SMI|Samos|0.5|10|0|0
+JSI|Skiathos|0.5|10|0|0
+KVA|Kavala|0.3|8|1|0
+IAS|Iași|2.4|3|4|0
+TSR|Timișoara|1.5|3|6|1
+SBZ|Sibiu|0.8|4|5|0
+CRA|Craiova|0.5|3|3|0
+VAR|Varna|1.7|9|2|0
+BOJ|Burgas|2|10|0|1
+INI|Niš|0.5|3|2|0
+ZAD|Zadar|1.6|10|0|0
+PUY|Pula|0.5|10|0|0
+LJU|Ljubljana|1.5|6|6|2
+SJJ|Sarajevo|1.9|6|3|0
+TZL|Tuzla|0.5|3|1|0
+PRN|Pristina|4|4|2|0
+SKP|Skopje|3.1|4|3|0
+OHD|Ohrid|0.4|9|0|0
+TGD|Podgorica|1.7|6|3|0
+TIV|Tivat|1.1|10|0|0
+KUN|Kaunas|1.4|4|3|1
+PLQ|Palanga|0.4|7|2|0
+KBP|Kyiv|15|4|7|3
+LWO|Lviv|2.2|7|3|0
+ODS|Odesa|1.7|7|4|0
+MSQ|Minsk|4.2|3|5|2
+RMO|Chișinău|4|3|3|0
+ADA|Adana|5.2|3|5|1
+TZX|Trabzon|3.6|7|2|0
+GZT|Gaziantep|2.8|3|6|1
+ASR|Kayseri|2.4|5|4|0
+DIY|Diyarbakır|2|2|2|0
+VAN|Van|1.4|3|1|0
+SZF|Samsun|1.5|3|3|0
+ERZ|Erzurum|1|6|1|0
+DLM|Dalaman|5.6|10|0|0
+BJV|Bodrum|4.3|10|1|0
+KYA|Konya|1.1|4|3|0
+KZN|Kazan|5|5|6|1
+UFA|Ufa|4.4|3|6|1
+SVX|Yekaterinburg|8.2|3|7|3
+KRR|Krasnodar|4.8|5|5|1
+AER|Sochi|13.5|10|2|0
+MRV|Mineralnye Vody|4.6|8|2|0
+ROV|Rostov-on-Don|3.3|3|5|1
+KUF|Samara|3.5|3|6|1
+VOG|Volgograd|1.3|3|4|0
+GOJ|Nizhny Novgorod|1.8|3|5|1
+PEE|Perm|1.9|2|6|0
+CEK|Chelyabinsk|2.4|2|6|1
+TJM|Tyumen|2.6|1|8|0
+OMS|Omsk|1.8|2|5|0
+KJA|Krasnoyarsk|3.7|3|6|5
+IKT|Irkutsk|4.2|6|4|2
+UUD|Ulan-Ude|0.7|6|2|1
+YKS|Yakutsk|1.3|2|4|3
+KHV|Khabarovsk|2.3|3|5|3
+UUS|Yuzhno-Sakhalinsk|1.5|3|6|3
+PKC|Petropavlovsk-Kamchatsky|1|8|2|2
+GDX|Magadan|0.5|1|4|2
+MMK|Murmansk|1.5|6|4|0
+ARH|Arkhangelsk|1|4|4|0
+KGD|Kaliningrad|4.2|8|3|0
+@NA
+JFK|New York|145|6|10|9
+BOS|Boston|43|4|9|2
+PHL|Philadelphia|31|3|6|4
+IAD|Washington|78|4|9|3
+PIT|Pittsburgh|10|2|5|0
+CLE|Cleveland|10|2|5|0
+RDU|Raleigh|15|3|6|1
+CLT|Charlotte|59|3|6|1
+ATL|Atlanta|108|3|8|5
+MIA|Miami|87|8|7|9
+MCO|Orlando|57|10|2|1
+TPA|Tampa|25|9|3|0
+MSY|New Orleans|13|8|3|0
+BNA|Nashville|24|7|4|0
+MEM|Memphis|5|3|2|10
+SDF|Louisville|4.6|1|2|10
+CVG|Cincinnati|9|2|4|9
+IND|Indianapolis|10.5|2|4|8
+ORD|Chicago|102|4|9|9
+DTW|Detroit|33|3|6|2
+MSP|Minneapolis|37|3|6|2
+STL|St. Louis|16|2|5|0
+MCI|Kansas City|12|2|4|0
+DFW|Dallas|104|3|8|6
+IAH|Houston|63|3|8|5
+AUS|Austin|22|5|7|0
+SAT|San Antonio|11|5|3|0
+DEN|Denver|82|6|6|2
+SLC|Salt Lake City|28|7|5|1
+PHX|Phoenix|52|7|5|3
+LAS|Las Vegas|58|10|3|1
+LAX|Los Angeles|110|8|9|9
+SFO|San Francisco|75|6|10|5
+SAN|San Diego|25|8|5|1
+PDX|Portland|17|5|5|2
+SEA|Seattle|53|5|8|4
+ANC|Anchorage|5|7|2|10
+FAI|Fairbanks|1.1|6|1|1
+HNL|Honolulu|21|10|1|3
+OGG|Kahului|7|10|0|0
+YYZ|Toronto|50|4|9|4
+YUL|Montréal|22|5|6|2
+YOW|Ottawa|4.5|2|6|0
+YHZ|Halifax|4|5|2|1
+YYT|St. John's|1.4|4|2|0
+YWG|Winnipeg|4|2|3|2
+YYC|Calgary|19|6|5|2
+YEG|Edmonton|8|3|3|1
+YVR|Vancouver|26|7|6|3
+YZF|Yellowknife|0.6|5|2|1
+YFB|Iqaluit|0.2|3|1|1
+BUF|Buffalo|4.7|4|5|1
+ROC|Rochester|2.5|3|6|1
+SYR|Syracuse|2.9|3|5|1
+ALB|Albany|3|3|6|1
+BDL|Hartford|6.4|3|7|3
+PVD|Providence|4|5|5|1
+PWM|Portland ME|2.3|7|3|1
+BTV|Burlington|1.4|7|3|0
+BGR|Bangor|0.8|7|2|0
+MHT|Manchester NH|1.3|3|4|3
+ORF|Norfolk|4.8|5|5|1
+RIC|Richmond|4.9|3|6|2
+MDT|Harrisburg|1.4|2|5|2
+ABE|Allentown|1|3|3|5
+GSO|Greensboro|1.9|2|5|3
+AVL|Asheville|2.2|9|2|0
+CHS|Charleston|6.2|8|4|1
+SAV|Savannah|4.1|8|4|1
+MYR|Myrtle Beach|3.8|10|0|0
+JAX|Jacksonville|7.5|5|6|2
+RSW|Fort Myers|10.6|10|2|0
+DJT|West Palm Beach|8.2|8|4|0
+SRQ|Sarasota|4.4|9|1|0
+PNS|Pensacola|2.9|9|2|0
+VPS|Destin|1.8|9|2|0
+TLH|Tallahassee|0.9|2|5|0
+EYW|Key West|1.4|10|0|0
+MOB|Mobile|0.7|3|4|3
+BHM|Birmingham AL|3.1|2|6|1
+HSV|Huntsville|1.5|1|8|6
+LIT|Little Rock|2.4|2|5|1
+XNA|Fayetteville AR|2.3|3|8|0
+TYS|Knoxville|3|6|4|1
+CHA|Chattanooga|1|5|4|0
+LEX|Lexington|1.4|4|5|0
+DAY|Dayton|1.3|1|6|1
+CMH|Columbus|8.7|3|7|2
+RFD|Rockford|0.3|3|1|8
+ILN|Wilmington OH|0.1|0|1|8
+GRR|Grand Rapids|4.2|4|6|1
+MKE|Milwaukee|6.3|4|6|2
+MSN|Madison|2.3|3|6|1
+GRB|Green Bay|0.7|3|4|0
+DSM|Des Moines|3.2|2|6|2
+CID|Cedar Rapids|1.4|2|5|1
+OMA|Omaha|5.2|2|7|2
+SGF|Springfield MO|1.3|3|4|0
+ICT|Wichita|1.8|1|7|2
+TUL|Tulsa|3.3|2|6|2
+OKC|Oklahoma City|4.6|2|6|1
+BTR|Baton Rouge|0.8|2|5|0
+JAN|Jackson MS|1.1|2|4|1
+SHV|Shreveport|0.6|3|3|1
+CRP|Corpus Christi|0.7|5|4|0
+MFE|McAllen|0.9|3|4|2
+ELP|El Paso|4|2|5|4
+LBB|Lubbock|1|1|5|2
+MAF|Midland|1.4|0|9|0
+AMA|Amarillo|0.8|2|4|0
+ABQ|Albuquerque|5.5|5|5|2
+COS|Colorado Springs|2.4|7|4|1
+ASE|Aspen|0.7|10|3|0
+EGE|Vail|0.5|10|1|0
+GJT|Grand Junction|0.6|7|2|0
+JAC|Jackson Hole|1|10|2|0
+BZN|Bozeman|2.7|9|3|0
+MSO|Missoula|1|8|3|0
+BIL|Billings|1|4|4|1
+FCA|Kalispell|1|10|1|0
+BOI|Boise|5|5|6|2
+GEG|Spokane|4.2|5|5|3
+RNO|Reno|4.7|8|4|3
+SMF|Sacramento|13.6|4|6|3
+FAT|Fresno|2.6|4|4|1
+PSP|Palm Springs|3.3|10|2|0
+SBA|Santa Barbara|1.4|8|4|0
+TUS|Tucson|4|6|5|1
+FSD|Sioux Falls|1.3|3|5|2
+RAP|Rapid City|0.8|8|2|0
+FAR|Fargo|1.1|2|5|2
+BIS|Bismarck|0.6|2|5|0
+DLH|Duluth|0.3|4|4|0
+EUG|Eugene|1.8|5|4|0
+MFR|Medford|1.1|6|3|0
+PSC|Tri-Cities|1|3|5|0
+BLI|Bellingham|0.8|7|1|0
+JNU|Juneau|0.9|7|4|1
+KTN|Ketchikan|0.3|8|2|1
+SIT|Sitka|0.2|8|2|1
+BET|Bethel|0.3|0|3|4
+OME|Nome|0.2|2|3|3
+KOA|Kona|4.1|10|0|1
+LIH|Kauai|3.8|10|0|0
+ITO|Hilo|1.7|8|1|1
+SFJ|Kangerlussuaq|0.2|9|1|1
+BDA|Bermuda|0.7|9|5|0
+YQB|Quebec City|1.8|8|4|0
+YHM|Hamilton ON|1|4|2|8
+YXU|London ON|0.5|3|4|0
+YQT|Thunder Bay|0.8|3|4|0
+YQM|Moncton|0.7|3|4|3
+YFC|Fredericton|0.4|2|5|0
+YYG|Charlottetown|0.4|7|2|0
+YQX|Gander|0.2|2|2|1
+YYR|Goose Bay|0.1|1|4|1
+YQR|Regina|1.2|2|5|1
+YXE|Saskatoon|1.5|2|6|1
+YLW|Kelowna|2.1|8|3|0
+YYJ|Victoria|1.9|8|4|0
+YXS|Prince George|0.5|2|5|1
+YMM|Fort McMurray|0.6|0|9|1
+YQU|Grande Prairie|0.4|0|7|0
+YXY|Whitehorse|0.4|8|3|1
+YEV|Inuvik|0.1|3|2|2
+YVP|Kuujjuaq|0.1|1|3|3
+@LA
+MEX|Mexico City|50|5|7|5
+GDL|Guadalajara|18|4|4|2
+MTY|Monterrey|15|2|6|1
+TIJ|Tijuana|13|3|3|0
+CUN|Cancún|30|10|0|0
+SJD|San José del Cabo|7.5|10|0|0
+PVR|Puerto Vallarta|7|10|0|0
+HAV|Havana|4|8|1|0
+NAS|Nassau|4|10|2|0
+MBJ|Montego Bay|5|10|0|0
+KIN|Kingston|2|4|3|0
+SDQ|Santo Domingo|5.7|5|3|1
+PUJ|Punta Cana|10|10|0|0
+SJU|San Juan|13.5|9|3|2
+BGI|Bridgetown|2.3|10|1|0
+POS|Port of Spain|2.2|3|4|1
+AUA|Aruba|3|10|0|0
+GUA|Guatemala City|3.6|4|3|1
+SAL|San Salvador|5|4|3|1
+SJO|San José|6|8|3|1
+PTY|Panama City|19|4|7|3
+BOG|Bogotá|45|4|6|7
+MDE|Medellín|13|6|4|3
+CTG|Cartagena|7.5|10|1|0
+CCS|Caracas|2.5|2|3|1
+UIO|Quito|5.5|5|3|4
+GYE|Guayaquil|4.6|3|3|1
+GPS|Galápagos|0.6|10|0|0
+LIM|Lima|25|6|5|3
+CUZ|Cusco|4|10|0|0
+LPB|La Paz|2.5|5|2|0
+VVI|Santa Cruz|3.4|2|3|1
+ASU|Asunción|1.3|2|3|0
+SCL|Santiago|26|5|6|5
+IPC|Easter Island|0.2|10|0|0
+EZE|Buenos Aires|28|6|6|3
+COR|Córdoba|3|3|3|0
+MDZ|Mendoza|2.5|7|1|0
+BRC|Bariloche|2|10|0|0
+USH|Ushuaia|1.1|10|0|0
+MVD|Montevideo|2|5|4|1
+GRU|São Paulo|66|3|8|7
+GIG|Rio de Janeiro|23|9|5|2
+BSB|Brasília|15|2|6|1
+CNF|Belo Horizonte|12|3|4|1
+SSA|Salvador|7.5|9|1|0
+REC|Recife|9.5|8|2|0
+FOR|Fortaleza|6|9|1|0
+MAO|Manaus|2.8|4|3|4
+BEL|Belém|3.7|4|2|0
+CWB|Curitiba|6|2|4|0
+POA|Porto Alegre|7.5|3|4|0
+FLN|Florianópolis|4.5|9|1|0
+BJX|León|3|3|7|2
+MID|Mérida|3.7|7|4|1
+QRO|Querétaro|1.9|2|8|5
+SLP|San Luis Potosí|0.8|1|7|4
+HMO|Hermosillo|2|2|6|1
+CUL|Culiacán|2.3|3|4|1
+MZT|Mazatlán|1.6|9|1|0
+LAP|La Paz MX|1.2|9|1|0
+ACA|Acapulco|0.8|9|1|0
+OAX|Oaxaca|1.7|9|1|0
+VER|Veracruz|1.6|5|5|0
+VSA|Villahermosa|1.3|1|7|0
+TGZ|Tuxtla Gutiérrez|1.7|5|2|0
+CUU|Chihuahua|1.9|2|6|2
+CJS|Ciudad Juárez|2.2|1|6|2
+TRC|Torreón|0.8|1|6|1
+ZIH|Zihuatanejo|0.6|10|0|0
+HUX|Huatulco|1|10|0|0
+CZM|Cozumel|0.7|10|0|0
+BZE|Belize City|1.2|10|1|0
+LIR|Liberia|1.7|10|0|0
+MGA|Managua|0.9|3|3|1
+XPL|Tegucigalpa|0.9|2|4|1
+SAP|San Pedro Sula|1.3|2|5|2
+RTB|Roatán|0.6|10|0|0
+FRS|Flores|0.2|10|0|0
+VRA|Varadero|1.6|10|0|0
+HOG|Holguín|0.8|10|0|0
+GCM|Grand Cayman|1.4|10|3|0
+PLS|Providenciales|1.4|10|0|0
+FPO|Freeport|0.3|8|2|0
+STI|Santiago DR|2.1|3|3|1
+POP|Puerto Plata|0.9|10|0|0
+PAP|Port-au-Prince|0.6|1|2|1
+STT|St Thomas|1.6|10|1|0
+STX|St Croix|0.5|9|1|0
+BQN|Aguadilla|0.9|7|1|4
+SXM|Sint Maarten|1.7|10|1|0
+ANU|Antigua|1|10|1|0
+SKB|St Kitts|0.3|10|1|0
+PTP|Pointe-à-Pitre|2.4|8|2|1
+FDF|Fort-de-France|2|8|2|1
+UVF|St Lucia|0.9|10|0|0
+GND|Grenada|0.6|10|0|0
+SVD|St Vincent|0.3|9|0|0
+CUR|Curaçao|1.6|9|2|1
+BON|Bonaire|0.6|10|0|0
+GEO|Georgetown|0.9|2|6|2
+PBM|Paramaribo|0.6|4|4|1
+CAY|Cayenne|0.6|3|4|1
+CLO|Cali|6.3|4|5|3
+BAQ|Barranquilla|3|3|6|2
+SMR|Santa Marta|3.4|9|1|0
+BGA|Bucaramanga|1.9|2|4|0
+PEI|Pereira|2.7|5|3|0
+ADZ|San Andrés|2.4|10|0|0
+LET|Leticia|0.4|8|0|2
+MAR|Maracaibo|0.7|1|4|1
+PMV|Porlamar|1|9|0|0
+CUE|Cuenca|0.4|7|3|0
+MEC|Manta|0.5|5|4|2
+AQP|Arequipa|2.1|7|4|0
+PIU|Piura|1.2|4|3|0
+TRU|Trujillo|0.8|4|4|0
+IQT|Iquitos|1.1|7|2|2
+CBB|Cochabamba|2|2|4|1
+SRE|Sucre|0.5|5|2|0
+ANF|Antofagasta|2.4|1|9|1
+CJC|Calama|2.4|5|8|0
+IQQ|Iquique|1.7|6|5|2
+LSC|La Serena|1|8|3|0
+CCP|Concepción|1.5|2|6|0
+PMC|Puerto Montt|2|7|4|2
+PUQ|Punta Arenas|1|9|2|2
+ZCO|Temuco|0.8|5|3|0
+IGR|Puerto Iguazú|1.6|10|0|0
+SLA|Salta|1.5|8|2|0
+TUC|Tucumán|1|3|4|1
+NQN|Neuquén|1.3|2|7|0
+ROS|Rosario|0.8|3|6|0
+FTE|El Calafate|0.9|10|0|0
+CRD|Comodoro Rivadavia|0.6|1|7|0
+JUJ|Jujuy|0.6|7|2|0
+REL|Trelew|0.3|7|2|0
+PDP|Punta del Este|0.2|10|1|0
+AGT|Ciudad del Este|0.2|2|4|4
+VCP|Campinas|12.6|3|7|8
+GYN|Goiânia|3.6|2|6|0
+CGB|Cuiabá|3|2|7|1
+CGR|Campo Grande|1.7|2|6|0
+VIX|Vitória|3.4|4|6|3
+NAT|Natal|2.4|10|1|1
+MCZ|Maceió|2.5|10|1|0
+JPA|João Pessoa|1.6|9|2|0
+AJU|Aracaju|1.2|7|3|0
+THE|Teresina|1.1|2|4|0
+SLZ|São Luís|1.8|7|3|0
+PMW|Palmas|0.7|3|4|0
+PVH|Porto Velho|0.7|1|4|1
+RBR|Rio Branco|0.4|2|3|0
+MCP|Macapá|0.6|2|3|0
+BVB|Boa Vista|0.4|2|3|0
+STM|Santarém|0.6|6|2|0
+IGU|Foz do Iguaçu|2.2|10|1|0
+NVT|Navegantes|2.3|8|4|1
+LDB|Londrina|0.9|1|6|0
+MGF|Maringá|0.7|1|6|1
+UDI|Uberlândia|1.2|1|7|1
+RAO|Ribeirão Preto|0.9|1|7|0
+BPS|Porto Seguro|2.2|10|0|0
+FEN|Fernando de Noronha|0.2|10|0|0
+MPN|Falkland Islands|0.1|7|1|0

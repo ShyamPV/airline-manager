@@ -1,0 +1,77 @@
+# Airline Manager
+
+Start an airline, paint it, and fly it anywhere. 971 airports, 90 aircraft types and 18 rival airlines, in a page that runs offline.
+
+The globe is the game board. Everything else is a place you visit: the hangar, the showroom, your hub airports, the bank, headquarters, the world league and your awards.
+
+**Play it now:** https://shyampv.github.io/airline-manager/
+
+To play offline, download the files and open `index.html` in a browser. There is nothing to install.
+
+## How to play
+
+1. Name your airline, choose its colours and pick a home city on the globe. That city is your first hub.
+2. Press **New route** for the best ideas from your hub, or click any city and press **Plan a route here**. The planner lists every aircraft that can fly it, with a grade and a profit estimate. Once you have several hubs, a city's panel compares flying there from each of them. The planner also shows what the route makes with passengers and with cargo, and which pays more.
+3. Lease an aircraft (it arrives today) or buy one (cheaper in the long run, but you wait for delivery). Set trips and fares, then press **Open route**.
+4. Start the clock. Monday is payday.
+5. Grow: fill spare hours in the fleet, extend the terminal when departures run out, and open hubs on other continents.
+
+Rewards:
+
+- **Levels.** Flying people, opening cities, finishing contracts and staying in profit earn XP. Every level pays a bonus and lets you choose one of three perks, such as cheaper fuel or quicker turnarounds. Each perk goes up to five.
+- **Contracts.** Up to three at a time, most with a deadline. Collect the reward when one is done.
+- **Grades.** Every route is marked S, A, B, C or D each week, from its load and its margin.
+- **Collections.** Medals for milestones, a passport stamp for every city and an album of the aircraft types you have flown.
+
+Things that matter:
+
+- **Range and runways.** A big jet can't use a short runway, and a small one can't cross an ocean.
+- **The right size.** A half-empty wide-body loses money on a route where a turboprop does well. In the Showroom, **Ideal for you** shows only aircraft that suit your hub or one of your routes and that you can pay for today. In the Hangar you can show only the aircraft you own or only the ones you lease.
+- **Hubs.** Passengers change planes at your hubs, so routes help each other.
+- **Awareness and reputation.** People book airlines they know and trust. See HQ for service, pay, maintenance and advertising.
+- **Condition.** Worn aircraft run late and get cancelled. Heavy checks fix that.
+- **Passengers or cargo.** Both markets swing, and not together. A freight boom lifts what every tonne pays worldwide; a rush (a port strike, a harvest, a product launch) lifts it far more in one city for a few weeks. You can send a freighter, or take the seats out of a passenger jet in two days and put them back later. Blue means passengers and orange means cargo everywhere: the top bar shows both markets, orange pins mark rushes, tickets say when a route would earn more the other way, and the box button on the map colours every city by what pays best from your hub.
+- **Fuel and the economy.** Both move. You can fix the fuel price for 26 weeks at the Bank.
+
+The pin button beside any route or aircraft shows it on the map.
+
+Keys: `Space` pause, `1` `2` `3` speed, `N` new route, `/` find a city, `M` map, `G` globe or flat map, `Esc` close.
+
+The game saves in the browser by itself. Settings can write a backup file and load it again. Saves from older versions still open.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `js/sim.js` | The whole simulation: demand, rivals, flights, money. Has no page code. |
+| `js/aircraft.js` | The 90 aircraft |
+| `js/airports.js`, `js/world.js` | Airports and coastlines, made by `tools/build-data.cjs` from `tools/airport-list.txt` |
+| `js/content.js` | Rivals, projects, perks, ranks, city events, cargo rushes, goals, colour schemes |
+| `js/map.js` | The globe and the flat map |
+| `js/planeart.js` | Draws each aircraft to scale in the airline's colours |
+| `js/gameart.js` | Icons, medals, stamps, coins and the airport scene |
+| `js/fx.js` | Coins, confetti and sounds |
+| `js/ui.js`, `js/dock.js`, `js/pages.js`, `js/main.js` | The interface: shared parts, side panel, scenes, start screens and clock |
+
+To change the difficulty, look at `DIFF` in `js/sim.js`. To add an aircraft, add a row to `js/aircraft.js`.
+
+## Tests
+
+```
+node --test tests/sim.test.cjs tests/world.test.cjs     rules and money
+node tests/play.cjs desktop                             plays the game in a browser (also: phone)
+node tests/actions.cjs                                  presses the remaining buttons
+node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)
+node tests/big.cjs <save file>                          frame rate with a large airline
+node tests/bot.cjs AKL 45 normal 1 <save file>          a robot airline, to check the balance
+```
+
+The browser tests need [Playwright](https://playwright.dev). If it is installed elsewhere, set `PLAYWRIGHT` to its folder.
+
+`previous-look.zip` holds the whole game as it was before the redesign.
+
+## Credits
+
+Airports: [OurAirports](https://ourairports.com/data/) (public domain). Coastlines: [Natural Earth](https://www.naturalearthdata.com) (public domain). Icons: [Lucide](https://lucide.dev) (ISC). Typeface: Archivo (SIL Open Font License, in `fonts/`).
+
+Aircraft names belong to their makers. The rival airlines are invented. Passenger numbers, prices and aircraft figures are approximations made for the game.

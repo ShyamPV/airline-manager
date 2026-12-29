@@ -1,0 +1,115 @@
+// The aircraft catalogue. Figures are rounded from the real aircraft; prices are market values in $ millions.
+//
+// id, maker, name, category, seats in the tightest all-economy cabin, range km, cruise km/h, fuel kg/km, price $M,
+// max take-off weight t, runway needed m, cargo t, first year, last year built (0 = still sold new),
+// drawing: [length m, fuselage m, tail height m, engines, wing, tail, extras], note
+//
+// engines: p1 nose prop, p2 wing props, j2 / j4 under-wing jets, r2 rear jets, r3 trijet, r3t trijet with T-tail, sst
+(function (root) {
+  const T = [
+    // ---- turboprops ----
+    ['c208', 'Cessna', '208B Grand Caravan', 'prop', 12, 1500, 340, 0.5, 3, 4, 750, 0.3, 1990, 0, [12.7, 1.9, 4.7, 'p1', 'high', 'std'], 'One engine and twelve seats. The cheapest way to find out if anyone wants to go somewhere.'],
+    ['dc3', 'Douglas', 'DC-3', 'prop', 28, 2400, 330, 0.95, 1.6, 12, 950, 0.6, 1936, 1950, [19.7, 2.5, 5.2, 'p2', 'low', 'std', 'old'], 'Ninety years old and still turning up for work.'],
+    ['dhc6', 'De Havilland Canada', 'DHC-6 Twin Otter', 'prop', 19, 1450, 330, 0.85, 7.5, 5.7, 500, 0.4, 1966, 0, [15.8, 1.9, 5.9, 'p2', 'high', 'std'], 'Lands almost anywhere, so it can reach places nothing else on this list can.'],
+    ['l410', 'Let', 'L-410 NG', 'prop', 19, 2000, 415, 0.75, 6.5, 7, 800, 0.4, 1970, 0, [15.1, 2.1, 5.8, 'p2', 'high', 'std'], 'A tough Czech commuter with longer legs than a Twin Otter.'],
+    ['b190', 'Beechcraft', '1900D', 'prop', 19, 2200, 520, 0.8, 5, 7.8, 1150, 0.3, 1991, 2002, [17.6, 1.8, 4.7, 'p2', 'low', 'T'], 'Fast for its size, and every seat is a window and an aisle.'],
+    ['d328', 'Dornier', '328', 'prop', 33, 1850, 620, 1.1, 8, 14, 1100, 0.5, 1993, 1999, [21.1, 2.4, 7.2, 'p2', 'high', 'T'], 'Nearly jet speed on turboprop fuel.'],
+    ['sf34', 'Saab', '340B', 'prop', 37, 1730, 520, 0.95, 8, 13, 1300, 0.6, 1984, 1999, [19.7, 2.3, 7, 'p2', 'low', 'std'], 'Cheap second-hand capacity for thin regional routes.'],
+    ['at42', 'ATR', '42-600', 'prop', 50, 1350, 535, 1.15, 17, 18.6, 1100, 1, 1985, 0, [22.7, 2.87, 7.6, 'p2', 'high', 'T'], 'Fifty seats, short runways, tiny fuel bills.'],
+    ['f50', 'Fokker', '50', 'prop', 56, 2050, 500, 1.35, 9, 20.8, 1350, 0.9, 1987, 1997, [25.3, 2.7, 8.3, 'p2', 'high', 'std'], 'A quiet Dutch turboprop you can pick up for very little.'],
+    ['dh83', 'De Havilland Canada', 'Dash 8-300', 'prop', 56, 1700, 530, 1.3, 13, 19.5, 1200, 0.9, 1989, 2009, [25.7, 2.7, 7.5, 'p2', 'high', 'T'], 'A regular on short, windy, inconvenient runways.'],
+    ['sb20', 'Saab', '2000', 'prop', 58, 2850, 665, 1.6, 12, 23, 1300, 0.8, 1994, 1999, [27.3, 2.3, 7.7, 'p2', 'low', 'std'], 'Only 63 were built. One of the fastest turboprops ever to carry passengers.'],
+    ['at72', 'ATR', '72-600', 'prop', 78, 1500, 510, 1.4, 21, 23, 1300, 1.6, 1989, 0, [27.2, 2.87, 7.7, 'p2', 'high', 'T'], 'The lowest fuel burn per seat you can get on a short hop.'],
+    ['dh84', 'De Havilland Canada', 'Dash 8-400', 'prop', 90, 2040, 665, 2, 26, 30.5, 1400, 1.8, 2000, 2021, [32.8, 2.7, 8.3, 'p2', 'high', 'T'], 'Bigger and faster than an ATR, and thirstier with it.'],
+    // ---- regional jets ----
+    ['e145', 'Embraer', 'ERJ 145', 'rj', 50, 2870, 830, 1.5, 14, 22, 1800, 0.9, 1996, 2020, [29.9, 2.3, 6.8, 'r2', 'low', 'T'], 'Fifty people, one narrow tube, jet speed.'],
+    ['crj2', 'Bombardier', 'CRJ200', 'rj', 50, 3050, 810, 1.6, 13, 24, 1750, 0.8, 1992, 2006, [26.8, 2.7, 6.2, 'r2', 'low', 'T'], 'Inexpensive to buy. Not inexpensive to feed.'],
+    ['rj85', 'BAe', 'Avro RJ85', 'rj', 100, 2900, 760, 2.9, 18, 44, 1400, 2, 1993, 2001, [28.6, 3.6, 8.6, 'j4', 'high', 'T'], 'Four engines on a hundred-seater, because it was built for city airports with short runways.'],
+    ['crj7', 'Bombardier', 'CRJ700', 'rj', 78, 2550, 830, 1.95, 22, 34, 1600, 1.4, 2001, 2020, [32.5, 2.7, 7.6, 'r2', 'low', 'T'], 'Fills the gap between a turboprop and a proper airliner.'],
+    ['e170', 'Embraer', 'E170', 'rj', 78, 3980, 830, 2.05, 26, 38.6, 1440, 1.8, 2004, 2017, [29.9, 3.2, 9.7, 'j2', 'low', 'std'], 'Big-jet cabin in a small-jet size.'],
+    ['e175', 'Embraer', 'E175', 'rj', 88, 3700, 830, 2.2, 30, 40, 1700, 1.9, 2005, 0, [31.7, 3.2, 9.7, 'j2', 'low', 'std'], 'The favourite for linking small cities to big hubs.'],
+    ['crj9', 'Bombardier', 'CRJ900', 'rj', 90, 2870, 830, 2.1, 27, 38, 1800, 1.6, 2003, 2020, [36.2, 2.7, 7.5, 'r2', 'low', 'T'], 'Long, slim and economical, as long as nobody stands up straight.'],
+    ['c909', 'COMAC', 'C909', 'rj', 97, 3700, 830, 2.5, 25, 43.5, 1700, 1.9, 2016, 0, [35.4, 3.3, 8.4, 'r2', 'low', 'T'], 'A Chinese regional jet, formerly the ARJ21. Low price, average thirst.'],
+    ['crjx', 'Bombardier', 'CRJ1000', 'rj', 104, 3000, 830, 2.25, 29, 41.6, 1950, 1.7, 2010, 2020, [39.1, 2.7, 7.5, 'r2', 'low', 'T'], 'The longest CRJ, and the last of the line.'],
+    ['f100', 'Fokker', '100', 'rj', 109, 3150, 845, 2.9, 17, 45.8, 1700, 2.2, 1988, 1997, [35.5, 3.3, 8.5, 'r2', 'low', 'T'], 'Popular with mining charters: simple, sturdy, and nearly paid for.'],
+    ['e190', 'Embraer', 'E190', 'rj', 114, 4500, 830, 2.5, 36, 52, 1650, 2.4, 2005, 2021, [36.2, 3.2, 10.6, 'j2', 'low', 'std'], 'Two by two seating. Nobody gets the middle seat.'],
+    ['e290', 'Embraer', 'E190-E2', 'rj', 114, 5270, 830, 2.1, 34, 56.4, 1620, 2.4, 2018, 0, [36.2, 3.2, 11, 'j2', 'low', 'std', 'big'], 'New engines and wings took a sixth off the old E190 fuel bill.'],
+    ['e195', 'Embraer', 'E195', 'rj', 124, 4260, 830, 2.65, 38, 52.3, 1850, 2.6, 2006, 2021, [38.7, 3.2, 10.6, 'j2', 'low', 'std'], 'The stretched E190, well suited to busy regional trunk routes.'],
+    ['e295', 'Embraer', 'E195-E2', 'rj', 146, 4900, 830, 2.25, 38, 62.5, 1800, 2.8, 2019, 0, [41.5, 3.2, 10.9, 'j2', 'low', 'std', 'big'], 'Narrow-body seat numbers with regional-jet costs.'],
+    // ---- narrow-bodies ----
+    ['b727', 'Boeing', '727-200', 'nb', 189, 4000, 870, 5.6, 10, 95, 2100, 5, 1967, 1984, [46.7, 3.76, 10.4, 'r3t', 'low', 'T'], 'Three engines, a rear staircase and a legendary appetite for fuel.'],
+    ['md83', 'McDonnell Douglas', 'MD-83', 'nb', 172, 4600, 815, 3.9, 20, 72.6, 2050, 4, 1985, 1999, [45.1, 3.4, 9, 'r2', 'low', 'T'], 'Quiet at the front, not at the back.'],
+    ['b733', 'Boeing', '737-300', 'nb', 149, 4200, 800, 3.5, 24, 63, 1900, 3.2, 1984, 1999, [33.4, 3.76, 11.1, 'j2', 'low', 'std'], 'An old 737 is a very cheap way into jets.'],
+    ['b717', 'Boeing', '717-200', 'nb', 134, 3800, 810, 2.8, 26, 54.9, 1750, 2.6, 1999, 2006, [37.8, 3.4, 8.9, 'r2', 'low', 'T'], 'Built for lots of short flights every day, and very good at it.'],
+    ['a221', 'Airbus', 'A220-100', 'nb', 135, 6300, 830, 2.25, 35, 63, 1450, 3, 2016, 0, [35, 3.6, 11.5, 'j2', 'low', 'std', 'big'], 'Short runways, long range, big windows.'],
+    ['b737', 'Boeing', '737-700', 'nb', 149, 6200, 830, 3, 42, 70, 1700, 3.6, 1998, 2020, [33.6, 3.76, 12.5, 'j2', 'low', 'std'], 'The short 737, with range to spare.'],
+    ['a223', 'Airbus', 'A220-300', 'nb', 160, 6300, 830, 2.4, 40, 70.9, 1800, 3.6, 2016, 0, [38.7, 3.6, 11.5, 'j2', 'low', 'std', 'big'], 'Makes thin medium-haul routes pay. Hard to beat below 160 seats.'],
+    ['a319', 'Airbus', 'A319-100', 'nb', 156, 6900, 830, 2.9, 38, 75.5, 1700, 3.5, 1996, 2021, [33.8, 3.95, 11.8, 'j2', 'low', 'std'], 'Small, strong and at home on short or high runways.'],
+    ['a19n', 'Airbus', 'A319neo', 'nb', 160, 6850, 830, 2.6, 42, 75.5, 1700, 3.6, 2022, 0, [33.8, 3.95, 11.8, 'j2', 'low', 'std', 'big'], 'Goes further than its bigger sisters, for airlines that need that.'],
+    ['b37m', 'Boeing', '737 MAX 7', 'nb', 172, 7000, 839, 2.6, 43, 80.3, 1800, 3.8, 2026, 0, [35.6, 3.76, 12.3, 'j2', 'low', 'std', 'big'], 'The long-range small MAX.'],
+    ['a320', 'Airbus', 'A320-200', 'nb', 180, 6100, 830, 3.2, 46, 78, 1950, 4.2, 1988, 2021, [37.6, 3.95, 11.8, 'j2', 'low', 'std'], 'Thousands built, so there is always one for sale.'],
+    ['b738', 'Boeing', '737-800', 'nb', 189, 5430, 842, 3.2, 48, 79, 2000, 4.4, 1998, 2020, [39.5, 3.76, 12.5, 'j2', 'low', 'std'], 'The workhorse. If in doubt, buy one of these.'],
+    ['c919', 'COMAC', 'C919', 'nb', 192, 5550, 835, 2.9, 48, 78.9, 2050, 4.2, 2023, 0, [38.9, 3.96, 11.95, 'j2', 'low', 'std', 'big'], 'China’s answer to the A320, at a slightly lower price.'],
+    ['a20n', 'Airbus', 'A320neo', 'nb', 194, 6300, 833, 2.75, 52, 79, 1950, 4.4, 2016, 0, [37.6, 3.95, 11.8, 'j2', 'low', 'std', 'big'], 'The benchmark short-haul jet: flexible, frugal, easy to fill.'],
+    ['b38m', 'Boeing', '737 MAX 8', 'nb', 200, 6480, 839, 2.8, 50, 82.2, 2050, 4.4, 2017, 0, [39.5, 3.76, 12.3, 'j2', 'low', 'std', 'big'], 'A seventh less fuel than the 737-800 it replaces.'],
+    ['b739', 'Boeing', '737-900ER', 'nb', 215, 5460, 842, 3.45, 50, 85, 2350, 4.8, 2007, 2019, [42.1, 3.76, 12.5, 'j2', 'low', 'std'], 'More 737, but it needs more runway.'],
+    ['b39m', 'Boeing', '737 MAX 9', 'nb', 220, 6110, 839, 3, 53, 88.3, 2300, 4.8, 2018, 0, [42.2, 3.76, 12.3, 'j2', 'low', 'std', 'big'], 'Busy routes, long runways.'],
+    ['a321', 'Airbus', 'A321-200', 'nb', 220, 5950, 830, 3.7, 54, 93.5, 2300, 5.6, 1994, 2021, [44.5, 3.95, 11.8, 'j2', 'low', 'std'], 'High capacity without the cost of a wide-body.'],
+    ['b3xm', 'Boeing', '737 MAX 10', 'nb', 230, 5740, 839, 3.15, 57, 92, 2400, 5, 2027, 0, [43.8, 3.76, 12.3, 'j2', 'low', 'std', 'big'], 'The biggest 737 ever made.'],
+    ['b752', 'Boeing', '757-200', 'nb', 239, 7250, 850, 4.3, 46, 116, 1950, 6.5, 1983, 2004, [47.3, 3.76, 13.6, 'j2', 'low', 'std', 'big'], 'Overpowered in the best way: short runways one day, the Atlantic the next.'],
+    ['a21n', 'Airbus', 'A321neo', 'nb', 244, 6850, 833, 3.2, 62, 97, 2200, 5.8, 2017, 0, [44.5, 3.95, 11.8, 'j2', 'low', 'std', 'big'], 'The lowest cost per seat of any single-aisle jet here.'],
+    ['a21x', 'Airbus', 'A321XLR', 'nb', 244, 8700, 833, 3.35, 70, 101, 2400, 4.8, 2024, 0, [44.5, 3.95, 11.8, 'j2', 'low', 'std', 'big'], 'Crosses oceans with one aisle. Opens long routes too thin for a wide-body.'],
+    ['b753', 'Boeing', '757-300', 'nb', 295, 6290, 850, 4.8, 50, 123.6, 2400, 7.5, 1999, 2004, [54.4, 3.76, 13.6, 'j2', 'low', 'std', 'big'], 'The longest single-aisle jet ever built. Boarding takes a while.'],
+    // ---- wide-bodies ----
+    ['a310', 'Airbus', 'A310-300', 'wb', 280, 8050, 850, 5.3, 42, 164, 2300, 13, 1985, 1998, [46.7, 5.64, 15.8, 'j2', 'low', 'std', 'big'], 'A short, stubby wide-body you can buy for the price of a new A320.'],
+    ['b763', 'Boeing', '767-300ER', 'wb', 351, 11070, 850, 5.5, 72, 187, 2400, 15, 1988, 2014, [54.9, 5.03, 15.9, 'j2', 'low', 'std', 'big'], 'The classic entry ticket to long-haul.'],
+    ['b788', 'Boeing', '787-8', 'wb', 359, 13530, 903, 5.2, 118, 228, 2600, 14, 2011, 0, [56.7, 5.77, 17, 'j2', 'low', 'std', 'big'], 'Opens long, thin routes that bigger jets would lose money on.'],
+    ['a306', 'Airbus', 'A300-600R', 'wb', 361, 7500, 833, 6, 46, 171, 2300, 16, 1984, 2007, [54.1, 5.64, 16.5, 'j2', 'low', 'std', 'big'], 'The first Airbus family. Lots of seats for medium-haul crowds.'],
+    ['l101', 'Lockheed', 'L-1011 TriStar', 'wb', 330, 9900, 890, 9.4, 32, 231, 2600, 14, 1972, 1984, [50, 5.97, 16.9, 'r3', 'low', 'std', 'big'], 'Far ahead of its time, which is now a long time ago.'],
+    ['b764', 'Boeing', '767-400ER', 'wb', 375, 10415, 850, 6, 80, 204, 2600, 17, 2000, 2014, [61.4, 5.03, 16.8, 'j2', 'low', 'std', 'big'], 'A rare bird. Only 38 were delivered to airlines.'],
+    ['dc10', 'McDonnell Douglas', 'DC-10-30', 'wb', 380, 9600, 880, 9.8, 36, 259, 2800, 16, 1972, 1988, [55.5, 6, 17.7, 'r3', 'low', 'std', 'big'], 'Three engines and a lot of character.'],
+    ['a332', 'Airbus', 'A330-200', 'wb', 406, 13450, 871, 6.4, 92, 242, 2500, 18, 1998, 2020, [58.8, 5.64, 17.4, 'j2', 'low', 'std', 'big'], 'Long range at a sensible second-hand price.'],
+    ['a338', 'Airbus', 'A330-800neo', 'wb', 406, 15000, 871, 5.6, 100, 251, 2550, 17, 2020, 0, [58.8, 5.64, 17.4, 'j2', 'low', 'std', 'big'], 'Enormous range in a modest size, for far less than an A350.'],
+    ['md11', 'McDonnell Douglas', 'MD-11', 'wb', 410, 12450, 876, 9, 58, 280, 2900, 20, 1990, 2000, [61.6, 6.02, 17.6, 'r3', 'low', 'std', 'big'], 'The last of the great trijets.'],
+    ['b789', 'Boeing', '787-9', 'wb', 420, 14010, 903, 5.6, 145, 254, 2700, 18, 2014, 0, [62.8, 5.77, 17, 'j2', 'low', 'std', 'big'], 'The all-rounder of long-haul. It can link nearly any two cities here.'],
+    ['a333', 'Airbus', 'A330-300', 'wb', 440, 11750, 871, 6.7, 98, 242, 2500, 20, 1994, 2020, [63.7, 5.64, 16.8, 'j2', 'low', 'std', 'big'], 'Big, dependable, and built for dense routes under 12 hours.'],
+    ['a339', 'Airbus', 'A330-900neo', 'wb', 440, 13330, 871, 5.8, 115, 251, 2600, 19, 2018, 0, [63.7, 5.64, 16.8, 'j2', 'low', 'std', 'big'], 'New engines on a proven airframe, for 20% less than a 787-9.'],
+    ['a343', 'Airbus', 'A340-300', 'wb', 440, 13500, 871, 7.5, 74, 276, 2900, 18, 1993, 2008, [63.7, 5.64, 16.9, 'j4', 'low', 'std'], 'Four small engines. Climbs gently, flies forever.'],
+    ['b78x', 'Boeing', '787-10', 'wb', 440, 11730, 903, 6, 152, 254, 2800, 20, 2018, 0, [68.3, 5.77, 17, 'j2', 'low', 'std', 'big'], 'Trades range for seats. Superb between big hubs.'],
+    ['b772', 'Boeing', '777-200ER', 'wb', 440, 13080, 905, 7.7, 105, 297, 2700, 20, 1997, 2013, [63.7, 6.2, 18.5, 'j2', 'low', 'std', 'big'], 'A long-haul favourite with plenty of life left.'],
+    ['b77l', 'Boeing', '777-200LR', 'wb', 440, 15840, 905, 8, 120, 347, 2900, 20, 2006, 2021, [63.7, 6.2, 18.6, 'j2', 'low', 'std', 'big'], 'Built to fly between any two points on Earth, more or less.'],
+    ['a359', 'Airbus', 'A350-900', 'wb', 440, 15370, 903, 6.3, 158, 283, 2600, 20, 2015, 0, [66.8, 5.96, 17.05, 'j2', 'low', 'std', 'big'], 'More range and seats than a 787-9 for a little more money.'],
+    ['a35u', 'Airbus', 'A350-900ULR', 'wb', 300, 18000, 903, 6.2, 165, 280, 2700, 8, 2018, 0, [66.8, 5.96, 17.05, 'j2', 'low', 'std', 'big'], 'Nineteen hours without stopping. Light on seats, so sell the expensive ones.'],
+    ['a346', 'Airbus', 'A340-600', 'wb', 475, 14450, 890, 9.2, 85, 380, 3000, 24, 2002, 2010, [75.4, 5.64, 17.9, 'j4', 'low', 'std', 'big'], 'Very long, very elegant, very thirsty.'],
+    ['a35k', 'Airbus', 'A350-1000', 'wb', 480, 16700, 903, 7.3, 178, 322, 2750, 24, 2018, 0, [73.8, 5.96, 17.1, 'j2', 'low', 'std', 'big'], 'The most capable twin you can order today.'],
+    ['b779', 'Boeing', '777-9', 'wb', 520, 13500, 905, 8, 205, 352, 3000, 27, 2027, 0, [76.7, 6.2, 19.5, 'j2', 'low', 'std', 'big'], 'The largest twin-engine airliner in the world, with folding wingtips.'],
+    ['b77w', 'Boeing', '777-300ER', 'wb', 550, 13650, 905, 8.6, 150, 351, 3000, 28, 2004, 2024, [73.9, 6.2, 18.5, 'j2', 'low', 'std', 'big'], 'Hauls people and freight in equal comfort. A flagship for many airlines.'],
+    ['b748', 'Boeing', '747-8', 'wb', 605, 14320, 914, 10.8, 160, 448, 3100, 26, 2012, 2023, [76.3, 6.5, 19.4, 'j4', 'low', 'std', 'hump big'], 'The last and longest Queen of the Skies.'],
+    ['b744', 'Boeing', '747-400', 'wb', 660, 13450, 907, 11.5, 105, 397, 3050, 25, 1989, 2009, [70.7, 6.5, 19.4, 'j4', 'low', 'std', 'hump'], 'An icon with 660 seats and a fuel bill to match.'],
+    ['a388', 'Airbus', 'A380-800', 'wb', 853, 14800, 903, 12.8, 170, 575, 3000, 18, 2007, 2021, [72.7, 7.6, 24.1, 'j4', 'low', 'std', 'deck big'], 'Two full decks. Unbeatable between giant cities, ruinous anywhere else.'],
+    // ---- supersonic ----
+    ['conc', 'Aérospatiale/BAC', 'Concorde', 'sst', 128, 7220, 2150, 11.9, 120, 185, 3400, 0.6, 1976, 1979, [61.7, 2.9, 12.2, 'sst', 'low', 'std'], 'London to New York in three and a half hours. Passengers pay handsomely; so does the fuel account.'],
+    ['ovtr', 'Boom', 'Overture', 'sst', 80, 7870, 1800, 7, 200, 77, 3000, 0.6, 2030, 0, [61, 3, 11, 'sst', 'low', 'std'], 'A planned supersonic airliner. If it arrives on time, you can order it from 2030.'],
+    // ---- freighters ----
+    ['c408', 'Cessna', '408 SkyCourier', 'f', 0, 730, 370, 0.9, 8, 8.6, 1100, 2.7, 2022, 0, [16.8, 2.3, 6, 'p2', 'high', 'T'], 'Parcels for small towns.'],
+    ['at7f', 'ATR', '72-600F', 'f', 0, 1700, 510, 1.45, 22, 23, 1300, 9, 2020, 0, [27.2, 2.87, 7.7, 'p2', 'high', 'T'], 'Regional freight on regional fuel burn.'],
+    ['b73f', 'Boeing', '737-800BCF', 'f', 0, 3750, 842, 3.2, 32, 79, 2050, 23.9, 2018, 0, [39.5, 3.76, 12.5, 'j2', 'low', 'std'], 'A passenger jet with a second career.'],
+    ['a21f', 'Airbus', 'A321P2F', 'f', 0, 4000, 830, 3.7, 38, 93.5, 2300, 27.9, 2020, 0, [44.5, 3.95, 11.8, 'j2', 'low', 'std'], 'Four more tonnes than the 737 freighter, and a bigger lower hold.'],
+    ['b75f', 'Boeing', '757-200PF', 'f', 0, 5830, 850, 4.3, 46, 116, 2000, 32.7, 1987, 1999, [47.3, 3.76, 13.6, 'j2', 'low', 'std', 'big'], 'A parcel company favourite for forty years.'],
+    ['b76f', 'Boeing', '767-300F', 'f', 0, 6020, 850, 5.6, 90, 187, 2450, 52.5, 1995, 0, [54.9, 5.03, 15.9, 'j2', 'low', 'std', 'big'], 'The right size for most overnight freight networks.'],
+    ['a33f', 'Airbus', 'A330-200F', 'f', 0, 7400, 871, 6.6, 95, 233, 2550, 65, 2010, 2017, [58.8, 5.64, 16.9, 'j2', 'low', 'std', 'big'], 'Long-haul freight at a mid-size price.'],
+    ['md1f', 'McDonnell Douglas', 'MD-11F', 'f', 0, 6700, 876, 9.2, 64, 286, 3000, 91, 1991, 2001, [61.6, 6.02, 17.6, 'r3', 'low', 'std', 'big'], 'Heavy lifting for a light down-payment.'],
+    ['b77f', 'Boeing', '777F', 'f', 0, 9200, 905, 8.3, 165, 347, 2900, 102, 2009, 0, [63.7, 6.2, 18.6, 'j2', 'low', 'std', 'big'], 'A hundred tonnes across an ocean on two engines.'],
+    ['a35f', 'Airbus', 'A350F', 'f', 0, 8700, 903, 7.2, 190, 319, 2800, 111, 2028, 0, [70.8, 5.96, 17.1, 'j2', 'low', 'std', 'big'], 'The next-generation heavy freighter. Orders open in 2028.'],
+    ['b74f', 'Boeing', '747-400F', 'f', 0, 8230, 907, 11.7, 110, 397, 3100, 113, 1993, 2009, [70.7, 6.5, 19.4, 'j4', 'low', 'std', 'hump'], 'The nose opens. Nothing else here can say that, except the next one.'],
+    ['b78f', 'Boeing', '747-8F', 'f', 0, 7630, 908, 11, 175, 448, 3150, 134, 2011, 2023, [76.3, 6.5, 19.4, 'j4', 'low', 'std', 'hump big'], 'The most freight you can put on one aircraft in this game.'],
+  ];
+  const CATS = { prop: 'Turboprop', rj: 'Regional jet', nb: 'Narrow-body', wb: 'Wide-body', sst: 'Supersonic', f: 'Freighter' };
+  const AIRCRAFT = T.map(([id, maker, name, cat, seats, range, speed, burn, price, mtow, rw, cargo, from, to, art, note]) =>
+    ({ id, maker, name, cat, seats, range, speed, burn, price: price * 1e6, mtow, rw, cargo, from, to, note,
+      art: { L: art[0], D: art[1], H: art[2], eng: art[3], wing: art[4], tail: art[5], x: art[6] || '' } }));
+  // Names like "50" or "328" mean little alone, so they carry their maker. Boeing's numbers are famous enough.
+  for (const t of AIRCRAFT) { t.full = t.maker + ' ' + t.name; if (/^\d/.test(t.name) && t.maker !== 'Boeing') t.name = t.full; }
+  const out = { AIRCRAFT, CATS };
+  if (typeof module === 'object' && module.exports) module.exports = out; else root.FLEET = out;
+})(this);
