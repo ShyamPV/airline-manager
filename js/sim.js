@@ -591,6 +591,14 @@
     invest(S, cost); p.own = 'owned'; p.rate = 0; p.deposit = 0; dirty(S);
     return ok();
   }
+  // Several leases at once: every one of them, or none
+  function buyouts(S, ids) {
+    const list = [...new Set(ids)].map(id => planeById(S, id)).filter(p => p && p.own === 'lease'), cost = sum(list, p => buyoutPrice(S, p)), saves = sum(list, p => p.rate);
+    if (!list.length) return no('Choose at least one leased aircraft.');
+    if (S.cash < cost) return no('Not enough cash for all of them.');
+    for (const p of list) buyout(S, p.id);
+    return ok({ n: list.length, cost, saves });
+  }
   // Seats come out, and go back in, on rails: far cheaper than a new cabin.
   const swapCost = t => Math.round(t.seats * 300 / 1e3) * 1e3, SWAP_DAYS = 2;
   function swapCabin(S, id) {
@@ -1195,7 +1203,7 @@
     mainDeck, cargoOf, paxIndex, cargoIndex, eventCargo, swapCost, SWAP_DAYS, swapCabin, swapGain, swapRoute, pays,
     presetCfg, defaultCfg, cfgUnits, cfgOk, onSale, newBuild, leasable, depositWeeks, leaseTerms, leaseAge, leadDays, bulk, routeCost, hubCost, facilityCost,
     debt, netWorth, airlineValue, creditScore, creditLimit, loanRate, loanRoom, overdraft, lastProfits, overheadWeekly, adBudget,
-    whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, refitCost, refit, checkCost, checkDays, sendCheck,
+    whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, buyouts, refitCost, refit, checkCost, checkDays, sendCheck,
     openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, spare, fillRoutes, closed, news, goals,
     PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, medals, nextGoals, MEDAL_XP,
     question: S => live.question(S), answer: (S, i) => live.answer(S, i), trialOffer: S => live.trialOffer(S), startTrial: (S, id) => live.startTrial(S, id), endTrial: S => live.endTrial(S),

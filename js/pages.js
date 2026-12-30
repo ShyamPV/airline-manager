@@ -10,7 +10,7 @@ function table(name, cols, rows, o = {}) {
 }
 act.sort = d => { const c = ui.sort[d.t] || []; ui.sort[d.t] = [d.v, c[0] === d.v ? -c[1] : ['reg', 'name', 'type', 'base'].includes(d.v) ? 1 : -1]; };
 act.page = d => {
-  ui.page = d.v; if (d.tab) ui.tab = d.tab;
+  ui.page = d.v; if (d.tab) ui.tab = d.tab; ui.picks = null;
   if (ui.sel && (d.v !== 'map' && ['city', 'plan', 'new'].includes(ui.sel.kind) || ['type', 'region'].includes(ui.sel.kind))) select(null, true);
   if (d.v === 'permits' && !ui.sel && innerWidth >= 1080) select({ kind: 'region', id: firstRegion(ui.S) }, true);
   $('#page').scrollTop = 0; if (d.v === 'journal') ui.read = ui.S.news.length ? ui.S.news[0].id : 0;
@@ -92,24 +92,59 @@ const BAYS = { all: ['All', () => true], idle: ['Idle', (S, p) => !p.rot.length 
 // All of these work together, in both views
 const HELD = { all: ['All', () => true], owned: ['Owned', p => p.own === 'owned'], lease: ['Leased', p => p.own === 'lease'] };
 function fleetFilter(S) {
-  const V = ui.view, bay = BAYS[V.bay] ? V.bay : 'all', own = HELD[V.own] ? V.own : 'all', load = loadOf(V.load), type = V.type && S.planes.some(p => isType(V.type, p.type)) ? V.type : '';
-  const is = o => { const f = { bay, own, load, type, ...o }; return S.planes.filter(p => HELD[f.own][1](p) && BAYS[f.bay][1](S, p) && (f.load === 'all' || sideOf(TYPE[p.type], p.cfg) === f.load) && isType(f.type, p.type)); }, list = is({}); if (bay === 'spare') list.sort((p, q) => spareHours(S, q) - spareHours(S, p));
+  const V = ui.view, bay = BAYS[V.bay] ? V.bay : 'all', own = ui.picks ? 'lease' : HELD[V.own] ? V.own : 'all', load = loadOf(V.load), type = V.type && S.planes.some(p => isType(V.type, p.type)) ? V.type : '';
+  const is = o => { const f = { bay, own, load, type, ...o }; return S.planes.filter(p => HELD[f.own][1](p) && BAYS[f.bay][1](S, p) && (f.load === 'all' || sideOf(TYPE[p.type], p.cfg) === f.load) && isType(f.type, p.type)); }, list = is({}); if (ui.picks) list.sort((p, q) => payback(S, p) - payback(S, q)); else if (bay === 'spare') list.sort((p, q) => spareHours(S, q) - spareHours(S, p));
   const sum = f => list.reduce((n, p) => n + f(p), 0), told = !list.length ? '' : bay === 'spare' ? `${many(Math.round(sum(p => spareHours(S, p))), 'hour')} to fill` : own === 'owned' ? `Worth ${money(sum(p => Sim.planeValue(S, p)))}` : own === 'lease' ? `Leases cost ${money(sum(p => p.rate))} a week` : bay !== 'all' || load !== 'all' || type ? `${money(sum(p => p.last ? p.last.profit : 0), true)} last week` : '';
   const none = own !== 'all' && !S.planes.some(HELD[own][1]) ? own === 'owned' ? ['You don\'t own any aircraft yet', 'Everything you fly is leased. Buy one in the showroom, or open a leased aircraft to buy it out.'] : ['Nothing is leased', 'You own every aircraft you fly.'] : ['No aircraft match', 'Try another filter.'];
-  return { list, bar: `<div class="sifts"><div class="sift">${seg('held', Object.entries(HELD).map(([v, h]) => [v, `${h[0]}<small>${is({ own: v }).length}</small>`]), own)}${loadSeg('load', load, l => is({ load: l }).length)}${typePick('ftype', tally(is({ type: '' }).map(p => p.type)), type)}</div>
-    <div class="sift">${chipRow('bay', Object.entries(BAYS).map(([v, b]) => [v, v === 'all' ? 'Any state' : b[0], is({ bay: v }).length]).filter(c => c[0] === 'all' || c[2] || c[0] === bay), bay)}${told ? `<span class="told">${told}</span>` : ''}</div></div>`, none: list.length || !S.planes.length ? '' : empty(none[0], none[1], btn('Show every aircraft', 'held', { v: 'all', all: 1 })) };
+  return { list, bar: `<div class="sifts"><div class="sift">${ui.picks ? '' : seg('held', Object.entries(HELD).map(([v, h]) => [v, `${h[0]}<small>${is({ own: v }).length}</small>`]), own)}${loadSeg('load', load, l => is({ load: l }).length)}${typePick('ftype', tally(is({ type: '' }).map(p => p.type)), type)}</div>
+    <div class="sift">${chipRow('bay', Object.entries(BAYS).map(([v, b]) => [v, v === 'all' ? 'Any state' : b[0], is({ bay: v }).length]).filter(c => c[0] === 'all' || c[2] || c[0] === bay), bay)}${ui.picks ? list.length ? `<span class="told quick">${btn(`Choose all ${list.length}`, 'pickall', {})}${btn('As many as I can afford', 'pickall', { v: 'cash' })}</span>` : '' : told ? `<span class="told">${told}</span>` : ''}</div></div>`, none: list.length || !S.planes.length ? '' : empty(none[0], none[1], btn('Show every aircraft', 'held', { v: 'all', all: 1 })) };
 }
 act.held = d => { ui.view.own = d.v; if (d.all) for (const k of ['bay', 'load', 'type']) delete ui.view[k]; };
 act.load = d => { ui.view.load = d.v; }; input.ftype = v => { ui.view.type = v; };
+// ---------- buying several leased aircraft at once ----------
+const payback = (S, p) => Sim.buyoutPrice(S, p) / Math.max(1, p.rate);      // weeks of lease the price stands for
+const inYears = w => w < 100 ? many(Math.max(1, Math.round(w)), 'week') : `${num(w / 52, 1)} years`;
+const chosen = S => S.planes.filter(p => ui.picks.has(p.id) && p.own === 'lease');
+function buyBar(S) {
+  const list = chosen(S), cost = Sim.sum(list, p => Sim.buyoutPrice(S, p)), saves = Sim.sum(list, p => p.rate), short = cost - S.cash;
+  return `<div class="buybar"><div><b>${list.length ? `${many(list.length, 'aircraft', 'aircraft')} for ${money(cost)}` : 'Choose the aircraft you want to buy'}</b><small>${list.length ? short > 0 ? `<span class="down">You’re ${money(short)} short.</span>` : `Saves ${money(saves)} of leases a week. Pays for itself in ${inYears(cost / Math.max(1, saves))}.` : `You have ${money(S.cash)}. The best value comes first.`}</small></div>${list.length ? btn('Clear', 'pickall', { v: 'none' }) : ''}${btn('Cancel', 'buyouts')}${btn(list.length ? `Buy ${list.length}` : 'Buy', 'buypicks', {}, { cls: 'main', icon: 'badge-check', off: !list.length || short > 0 })}</div>`;
+}
+act.buyouts = () => { if (ui.picks) ui.picks = null; else { select(null, true); ui.picks = new Set(); ui.page = 'fleet'; $('#page').scrollTop = 0; } };
+act.tickoff = d => { const id = +d.id; ui.picks.has(id) ? ui.picks.delete(id) : ui.picks.add(id); };
+act.pickall = d => {
+  const S = ui.S; if (d.v === 'none') { ui.picks.clear(); return; } const list = fleetFilter(S).list; if (d.v !== 'cash') { for (const p of list) ui.picks.add(p.id); return; }
+  let left = S.cash; ui.picks.clear(); for (const p of list) { const c = Sim.buyoutPrice(S, p); if (c <= left) { left -= c; ui.picks.add(p.id); } } if (!ui.picks.size) toast('You can’t afford any of these yet.', 'no');
+};
+act.buypicks = () => {
+  const S = ui.S, list = chosen(S), cost = Sim.sum(list, p => Sim.buyoutPrice(S, p)), saves = Sim.sum(list, p => p.rate); if (!list.length) return;
+  confirmBox(`Buy ${many(list.length, 'aircraft', 'aircraft')} for ${money(cost)}?`, `You keep ${money(S.cash - cost)}, and your leases cost ${money(saves)} a week less. Owned aircraft lose about 5% of their value a year.`, `Buy ${list.length}`, () => {
+    const r = Sim.buyouts(S, list.map(p => p.id)); if (!attempt(r)) return; ui.picks = null; ui.view.own = 'owned'; Sound.pay(); Fx.confetti(null, 60);
+    moment({ art: gicon('fleet'), title: `${many(r.n, 'aircraft is', 'aircraft are')} now yours`, sub: `No more leases on ${r.n === 1 ? 'it' : 'them'}: ${money(r.saves)} a week saved` });
+  });
+};
 pageView.fleet = S => {
   if (!S.planes.length && !S.orders.length) return sceneHead('fleet', 'Hangar') + empty('An empty hangar', 'Lease an aircraft to fly today, or order a new one and watch for the delivery.', btn('Visit the showroom', 'page', { v: 'shop' }, { cls: 'main', icon: 'plane' }));
-  let h = sceneHead('fleet', 'Hangar', `${many(S.planes.length, 'aircraft', 'aircraft')} in your colours${S.orders.length ? `, ${S.orders.length} on the way` : ''}.`, btn('Get another', 'page', { v: 'shop' }, { cls: 'main', icon: 'plus' }) + viewSwitch(['Bays', 'List']));
-  if (S.orders.length) h += `<p class="note">${icon('calendar-days')}<span><b>On order:</b> ${S.orders.slice(0, 8).map(o => `${esc(TYPE[o.type].name)} ${inDays(S, o.eta)}`).join(', ')}${S.orders.length > 8 ? ` and ${S.orders.length - 8} more` : ''}.</span></p>`;
-  const { list, bar, none } = fleetFilter(S); h += bar + none; if (none) return h;
+  let h = ui.picks ? sceneHead('fleet', 'Buy leased aircraft', 'Tick as many as you like. The lease on each one stops the day you buy it.', viewSwitch(['Bays', 'List'])) : sceneHead('fleet', 'Hangar', `${many(S.planes.length, 'aircraft', 'aircraft')} in your colours${S.orders.length ? `, ${S.orders.length} on the way` : ''}.`, btn('Get another', 'page', { v: 'shop' }, { cls: 'main', icon: 'plus' }) + (S.planes.some(HELD.lease[1]) ? btn('Buy leased aircraft', 'buyouts', {}, { icon: 'badge-check' }) : '') + viewSwitch(['Bays', 'List']));
+  if (S.orders.length && !ui.picks) h += `<p class="note">${icon('calendar-days')}<span><b>On order:</b> ${S.orders.slice(0, 8).map(o => `${esc(TYPE[o.type].name)} ${inDays(S, o.eta)}`).join(', ')}${S.orders.length > 8 ? ` and ${S.orders.length - 8} more` : ''}.</span></p>`;
+  const { list, bar, none } = fleetFilter(S), buy = ui.picks, foot = buy ? buyBar(S) : ''; h += bar + none; if (none) return h + foot;
+  if (ui.prefs.cards && buy) {
+    const cap = ui.more.bays ? 1e9 : 30;
+    return h + `<div class="bays">${list.slice(0, cap).map(p => { const t = TYPE[p.type]; return `<div class="tk" data-k="${p.id}"><button type="button" class="bay pick" data-do="tickoff" data-id="${p.id}" aria-pressed="${buy.has(p.id)}"><span class="tick">${icon('check')}</span>${bayArt(t)}<span class="bi"><span class="bh"><b>${sideTag(sideOf(t, p.cfg))}${esc(t.name)}</b><span class="reg">${p.reg}</span></span><span class="say">Saves ${money(p.rate)} a week, pays back in ${inYears(payback(S, p))}</span><span class="say">${Sim.planeAge(S, p).toFixed(1)} years old, condition ${pct(p.cond)}</span></span><span class="bp">${money(Sim.buyoutPrice(S, p))}</span></button></div>`; }).join('')}</div>${showAll('bays', list.length, 30)}${foot}`;
+  }
   if (ui.prefs.cards) {
     const cap = ui.more.bays ? 1e9 : 30;
     return h + `<div class="bays">${list.slice(0, cap).map(p => { const t = TYPE[p.type], [st, now] = planeStatus(S, p), say = ui.view.bay === 'spare' ? `<b>${many(Math.floor(spareHours(S, p)), 'hour')} free</b>, based in ${esc(city(p.base))}` : now; return `<div class="tk" data-k="${p.id}"><button type="button" class="bay ${st}${ui.sel && ui.sel.kind === 'plane' && ui.sel.id === p.id ? ' on' : ''}" data-do="plane" data-id="${p.id}">${bayArt(t)}<span class="bi"><span class="bh"><b>${sideTag(sideOf(t, p.cfg))}${esc(t.name)}</b><span class="reg">${p.reg}</span></span><span class="say">${p.own === 'lease' ? '' : '<b class="mine">Owned</b>'}${say}</span><span class="gauges"><span data-tip="Condition ${pct(p.cond)}">${icon('wrench')}${meter(p.cond, { cls: p.cond < 0.45 ? 'warn' : '' })}</span><span data-tip="${Math.round(Sim.hoursUsed(S, p))} of ${Sim.PLANE_HOURS} hours used this week">${icon('clock')}${meter(Sim.hoursUsed(S, p) / Sim.PLANE_HOURS)}</span></span></span><span class="bp">${p.last ? signed(p.last.profit) : 'New'}</span></button>${pin('plane', p.id, p.reg)}</div>`; }).join('')}</div>${showAll('bays', list.length, 30)}`;
   }
+  if (buy) return h + table('fleet', [
+    { k: 'pick', h: '', c: p => `<span class="tick${buy.has(p.id) ? ' on' : ''}">${icon('check')}</span>` },
+    { k: 'type', h: 'Aircraft', v: p => TYPE[p.type].name, c: p => `<span class="pic">${planePic(TYPE[p.type], { name: '' })}</span><span class="nm"><b>${esc(TYPE[p.type].name)}</b><small>${sideTag(sideOf(TYPE[p.type], p.cfg))}${p.reg}, ${esc(city(p.base))}</small></span>` },
+    { k: 'price', h: 'To buy', r: 1, v: p => Sim.buyoutPrice(S, p), c: p => `<b>${money(Sim.buyoutPrice(S, p))}</b>` },
+    { k: 'rate', h: 'Lease saved', r: 1, v: p => p.rate, c: p => `${money(p.rate)}<small>a week</small>` },
+    { k: 'back', h: 'Pays back in', r: 1, v: p => payback(S, p), c: p => inYears(payback(S, p)) },
+    { k: 'age', h: 'Age', r: 1, v: p => Sim.planeAge(S, p), c: p => `${Sim.planeAge(S, p).toFixed(1)}<small>years</small>` },
+    { k: 'cond', h: 'Condition', v: p => p.cond, c: p => `${pct(p.cond)}${meter(p.cond, { cls: p.cond < 0.45 ? 'warn' : '' })}` },
+    { k: 'profit', h: 'Last week', r: 1, v: p => p.last ? p.last.profit : 0, c: p => p.last ? signed(p.last.profit) : '<span class="mute">New</span>', tip: 'Income less flight costs and lease' },
+  ], list, { id: p => p.id, row: 'tickoff', cap: 40, cls: p => buy.has(p.id) ? 'on' : '' }) + foot;
   return h + table('fleet', [
     { k: 'type', h: 'Aircraft', v: p => TYPE[p.type].name, c: p => `<span class="pic">${planePic(TYPE[p.type], { name: '' })}</span><span class="pinned"><span class="nm"><b>${esc(TYPE[p.type].name)}</b><small>${sideTag(sideOf(TYPE[p.type], p.cfg))}${p.reg}, ${esc(city(p.base))}</small></span>${pin('plane', p.id, p.reg)}</span>` },
     { k: 'week', h: 'This week', v: p => Sim.hoursUsed(S, p), c: p => p.check ? `<span class="mute">In the hangar until ${when(S, p.check.until)}</span>` : p.rot.length ? weekStrip(S, p) + `<small>${p.rot.map(q => { const r = Sim.routeById(S, q.r); return r ? `${r.b} ×${q.n}` : ''; }).join(', ')}</small>` : '<b class="down">Idle</b>' },

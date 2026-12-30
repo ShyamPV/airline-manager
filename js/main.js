@@ -52,7 +52,7 @@ act.start = () => {
 };
 act.resume = () => { const S = savedGame(); if (S) begin(S); else toast('That save could not be opened.', 'no'); };
 function begin(S) {
-  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view = { hub: S.home }; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
+  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.picks = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view = { hub: S.home }; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
   $('#app').className = 'play'; GameMap.opt.plain = false; morph($('#setup'), ''); morph($('#hero'), ''); GameMap.opt.idle = false; GameMap.opt.open = null; GameMap.state = S; GameMap.opt.night = ui.prefs.night; GameMap.opt.rivals = ui.prefs.rivals; paint(S.livery); GameMap.setMode(ui.prefs.globe ? 'globe' : 'flat'); GameMap.focus(S.home, 1.4, 1200); ui.dirty = true;
 }
 function openSetup() {
@@ -183,7 +183,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'q') { const b = e.target.parentElement.querySelector('ul button'); if (b) b.click(); return; }
   if (e.key === 'Enter' && e.target.nodeName === 'TR') { e.target.click(); return; }
   if (!ui.S || $('#dlg').open) return;
-  if (e.key === 'Escape') { if (ui.q) { input.q(''); $('#q').value = ''; } else if (typing) e.target.blur(); else if (ui.sel && ui.sel.kind !== 'type') { act.undock(); drawAll(); } else if (ui.page !== 'map') { act.page({ v: 'map' }); drawAll(); } return; }
+  if (e.key === 'Escape') { if (ui.q) { input.q(''); $('#q').value = ''; } else if (typing) e.target.blur(); else if (ui.picks) { act.buyouts(); drawAll(); } else if (ui.sel && ui.sel.kind !== 'type') { act.undock(); drawAll(); } else if (ui.page !== 'map') { act.page({ v: 'map' }); drawAll(); } return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ' && !e.target.closest('button')) { act.speed({ v: ui.speed ? 0 : ui.last }); e.preventDefault(); }
   else if ('123'.includes(e.key)) act.speed({ v: e.key });

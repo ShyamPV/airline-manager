@@ -48,6 +48,7 @@ Things that matter:
 - **Spare hours.** An aircraft has 140 hours a week. Open one that isn't full (the Hangar has a **Spare hours** filter) and it suggests new destinations it can reach and be back from in the time left, with how many trips fit and what they would earn. **More on the map** lights every city that fits.
 - **Hubs.** Passengers change planes at your hubs, so routes help each other.
 - **Awareness and reputation.** People book airlines they know and trust. See HQ for service, pay, maintenance and advertising.
+- **Lease or own.** Leasing is quick, owning is cheaper in the long run. **Buy leased aircraft** in the Hangar lets you tick as many as you like, or everything you can afford, and shows what the lot costs and saves.
 - **Condition.** Worn aircraft run late and get cancelled. Heavy checks fix that.
 - **Passengers or cargo.** Both markets swing, and not together. A freight boom lifts what every tonne pays worldwide; a rush (a port strike, a harvest, a product launch) lifts it far more in one city for a few weeks. You can send a freighter, or take the seats out of a passenger jet in two days and put them back later. Blue means passengers and orange means cargo everywhere: the top bar shows both markets, orange pins mark rushes, tickets say when a route would earn more the other way, and the box button on the map colours every city by what pays best from your hub.
 - **Fuel and the economy.** Both move. You can fix the fuel price for 26 weeks at the Bank.
@@ -90,7 +91,7 @@ node tests/events.cjs desktop                           events, decisions, chall
 node tests/play.cjs desktop                             plays the game in a browser (also: phone)
 node tests/actions.cjs                                  presses the remaining buttons
 node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)
-node tests/fleet.cjs desktop                            spare hours in the hangar (also: phone)
+node tests/fleet.cjs desktop                            spare hours and buying out leases in the hangar (also: phone)
 node tests/big.cjs <save file>                          frame rate with a large airline
 node tests/bot.cjs AKL 45 normal 1 <save file>          a robot airline, to check the balance
 ```

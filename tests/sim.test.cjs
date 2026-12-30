@@ -171,3 +171,9 @@ test('spare hours stay within your permits, and need free departures', () => {
   const S = Sim.newGame({ name: 'Test Air', code: 'TA', livery: LIV, home: 'AKL', diff: 'normal', seed: 7 }); start(S, 'WLG', 'at72', 8); const p = S.planes[0], room = Sim.spare(S, p); assert.ok(room.cities.size > 0);
   for (const c of room.cities) assert.equal(Sim.AP[c].country, 'New Zealand', c); const full = Sim.gateCap(S, 'AKL'), r = S.routes[0]; const keep = p.rot[0].n; p.rot[0].n = full; Sim.dirty(S); assert.equal(Sim.spare(S, p).cities.size, 0); assert.equal(Sim.fillRoutes(S, p).length, 0); p.rot[0].n = keep; Sim.dirty(S);
 });
+test('several leased aircraft can be bought together, all or none', () => {
+  const S = fresh({ diff: 'free' }); start(S, 'WLG', 'a20n'); const got = Sim.acquire(S, { type: 'at72', cfg: Sim.defaultCfg(Sim.TYPE.at72), how: 'lease', base: 'AKL', n: 3 }); assert.ok(got.ok); const ids = S.planes.map(p => p.id), cost = Sim.sum(S.planes, p => Sim.buyoutPrice(S, p)), rate = Sim.sum(S.planes, p => p.rate);
+  S.cash = cost - 1; assert.equal(Sim.buyouts(S, ids).ok, false); assert.ok(S.planes.every(p => p.own === 'lease') && S.cash === cost - 1, 'nothing changes when you are short'); assert.equal(Sim.buyouts(S, []).ok, false);
+  S.cash = cost + 5e6; const r = Sim.buyouts(S, [ids[0], ids[1], ids[1], 987654]); assert.ok(r.ok && r.n === 2, 'each counts once, unknown ones are skipped'); assert.equal(S.planes.filter(p => p.own === 'owned').length, 2);
+  const r2 = Sim.buyouts(S, ids); assert.ok(r2.ok && r2.n === 2); assert.ok(Math.abs(S.cash - 5e6) < 1 && Math.abs(r.cost + r2.cost - cost) < 1 && Math.abs(r.saves + r2.saves - rate) < 1); assert.ok(S.planes.every(p => p.own === 'owned' && p.rate === 0 && p.deposit === 0));
+});
