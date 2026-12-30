@@ -1,4 +1,4 @@
-// Checks spare hours, the new destinations that fill them, what an aircraft makes at each one, and buying several leased aircraft at once, in the browser.
+// Checks spare hours, the new destinations that fill them, what an aircraft makes at each one, buying several leased aircraft at once, and that the menu stays put, in the browser.
 //   node tests/fleet.cjs [desktop|phone] [screenshot folder]
 const path = require('path'), fs = require('fs');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), Sim = require('../js/sim.js');
@@ -63,5 +63,16 @@ const save = Sim.save(S);
   await get(ids => { game.S.cash = 4e8; ui.picks = new Set(ids); act.cards({ v: 'list' }); drawAll(); }, two.ids); await wait(200); check(await p.locator('table.fleet .tick.on').count() === 2 && !(await wide()), 'the list has the same ticks ' + await wide()); await shot('buy-list'); const cash = await get(() => game.S.cash);
   await press('.buybar .btn.main'); await wait(300); check(/Buy 2 aircraft/.test(await text('#dlg')), 'it asks before spending'); await press('#dlg [data-do=yes]'); await wait(400); check(await get(([ids, c]) => ids.every(i => Sim.planeById(game.S, i).own === 'owned') && game.S.cash < c && !game.picks && game.view.own === 'owned', [two.ids, cash]) && await p.locator('table.fleet tbody tr').count() === 2, 'both are yours, and the hangar shows them'); await shot('bought');
   await get(() => { act.held({ v: 'all', all: 1 }); drawAll(); }); await press('#page [data-do=buyouts]'); await wait(150); await p.keyboard.press('Escape'); await wait(150); check(await get(() => !game.picks && game.page === 'fleet'), 'Escape leaves the choosing'); await get(() => { act.cards({ v: 'cards' }); drawAll(); });
+  // The menu stays in one place, whatever is open, and nothing sits on it
+  await get(s => { begin(Sim.load(s)); game.speed = 0; game.moments.length = 0; drawAll(); }, save);
+  for (const [w, h] of phone ? [[390, 844]] : [[1920, 1000], [1440, 860], [1240, 760], [1000, 760]]) {
+    await p.setViewportSize({ width: w, height: h }); const spots = new Set(), over = [];
+    for (const [name, go] of [['the map', () => { act.page({ v: 'map' }); act.undock(); }], ['the map key', () => act.pays({})], ['a city', () => act.city({ id: 'SYD' })], ['the hangar', () => { act.pays({}); act.page({ v: 'fleet' }); act.undock(); }], ['an aircraft', () => act.plane({ id: game.S.planes[0].id })], ['the showroom', () => act.page({ v: 'shop' })]]) {
+      await p.evaluate(`(${go})(); drawAll();`); await wait(450);
+      const q = await get(() => { const box = e => e.getBoundingClientRect(), nav = [...document.querySelectorAll('#nav, #nav button')].map(box); return { at: nav.map(r => [r.left, r.top, r.width].map(Math.round).join()).join(' '), on: ['#dock', '#legend', '#tools'].filter(s => { const e = document.querySelector(s), r = e && box(e); return r && r.width && nav.some(m => m.left < r.right && r.left < m.right && m.top < r.bottom && r.top < m.bottom); }) }; });
+      spots.add(q.at); if (!phone && q.on.length) over.push(name + ': ' + q.on);
+    }
+    check(spots.size === 1 && !over.length, `the menu never moves and stays clear on a screen ${w} wide ${over.join('; ')}`);
+  }
   await b.close(); if (bad.length) { console.log('\nProblems:\n' + [...new Set(bad)].join('\n')); process.exit(1); } console.log('\nAll good.');
 })().catch(e => { console.error(e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });

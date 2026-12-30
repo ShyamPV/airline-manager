@@ -93,7 +93,7 @@ node tests/events.cjs desktop                           events, decisions, chall
 node tests/play.cjs desktop                             plays the game in a browser (also: phone)
 node tests/actions.cjs                                  presses the remaining buttons
 node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)
-node tests/fleet.cjs desktop                            spare hours, trips by destination and buying out leases (also: phone)
+node tests/fleet.cjs desktop                            spare hours, trips by destination, buying out leases, the fixed menu (also: phone)
 node tests/big.cjs <save file>                          frame rate with a large airline
 node tests/bot.cjs AKL 45 normal 1 <save file>          a robot airline, to check the balance
 ```

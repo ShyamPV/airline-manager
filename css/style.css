@@ -256,20 +256,22 @@ kbd { font: 750 12.5px Archivo, sans-serif; background: var(--edge); border-radi
 .play:not(.onmap) #banner { top: auto; bottom: 130px; } .play:not(.onmap) .moment { animation-name: rise; } .play:not(.onmap) .toast:nth-last-child(n+2) { display: none; }
 @media (min-width: 820px) { .onmap:has(.quests.open) #toasts { left: 328px; } }
 @media (min-width: 1080px) {
-  #nav { transition: left .4s var(--ease); } .docked #nav, .docked:not(.onmap) #banner { left: calc((100vw - 416px) / 2); } .docked:not(.onmap):has(.moment) #toasts { bottom: 214px; }
+  .docked:not(.onmap) #banner { left: calc((100vw - 416px) / 2); } .docked:not(.onmap):has(.moment) #toasts { bottom: 214px; }
   .docked .buyrow .btn:not([data-do=plan]) { display: none; }
 }
 @media (max-width: 1560px) { .docked .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .docked .specs > div { grid-template-columns: 104px 1fr 108px; gap: 9px; } }
-@media (max-width: 1360px) { .docked .rack { grid-template-columns: 1fr; } .docked table.routes :is(td, th):nth-last-child(-n+1) { display: none; } .docked .ladder li, .docked .builds { grid-template-columns: 1fr; } .docked .two { grid-template-columns: minmax(0, 1fr); } #nav button { width: 72px; } #nav .go { width: 100px; } .docked #tools { bottom: 108px; } }
+@media (max-width: 1360px) { .docked .rack { grid-template-columns: 1fr; } .docked table.routes :is(td, th):nth-last-child(-n+1) { display: none; } .docked .ladder li, .docked .builds { grid-template-columns: 1fr; } .docked .two { grid-template-columns: minmax(0, 1fr); } #nav button { width: 72px; } #nav .go { width: 100px; } }
 @media (max-width: 1240px) { .docked .permit { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1080px) and (max-width: 1300px) { .docked #banner { left: calc((100vw - 416px) / 2); } .docked .sh .row { order: 3; width: 100%; } }
 @media (max-height: 800px) { #page[data-v=shop] { display: block; overflow-y: auto; padding-bottom: 130px; } .show { grid-template-rows: 250px auto auto; } }
 @media (min-width: 820px) and (max-width: 1720px) { #top { grid-template-columns: minmax(0, auto) minmax(372px, 1fr) auto; gap: 12px; } .clock { justify-self: center; } }
 @media (max-width: 1300px) { .res .mk { display: none; } }
-@media (min-width: 820px) { .onmap:has(#legend:not([hidden])) #toasts { bottom: 138px; } .docked #legend { bottom: 106px; } .onmap.docked:has(#legend:not([hidden])) #toasts { bottom: 228px; } }
-@media (min-width: 820px) and (max-width: 1180px) { #legend { bottom: 106px; } .onmap:has(#legend:not([hidden])) #toasts { bottom: 228px; } }
+@media (min-width: 820px) { .onmap:has(#legend:not([hidden])) #toasts { bottom: 138px; } }
+@media (min-width: 820px) and (max-width: 1500px) { #legend { bottom: 106px; } .onmap:has(#legend:not([hidden])) #toasts { bottom: 228px; } }
 @media (max-width: 1180px) { #nav button { width: 61px; font-size: 12px; } #nav .go { width: 88px; margin-inline: 4px; } .who .meter { width: 120px; } .when b i, .res .cash small { display: none; } .when b { min-width: 84px; } .res .stat:nth-of-type(4) { display: none; } .stage + .specs { grid-template-columns: 1fr 1fr; } .rack { grid-template-columns: 1fr; } .two, .passport { grid-template-columns: minmax(0, 1fr); } .ladder li { grid-template-columns: 26px 38px minmax(130px, 1fr) minmax(60px, 1fr) repeat(2, 80px); } .ladder .v:nth-last-child(-n+3) { display: none; } }
-@media (max-width: 1079px) { .docked #page { padding-right: 34px; } #dock { bottom: 106px; max-height: calc(100% - 190px); } }
+@media (max-width: 1079px) { .docked #page { padding-right: 34px; } }
+/* the menu never moves: where a side panel would reach it, the panel stops above it */
+@media (min-width: 820px) and (max-width: 1770px) { #dock { bottom: 106px; max-height: calc(100% - 190px); } }
 @media (max-width: 819px) {
   #top { height: 64px; padding: 8px 8px 0; gap: 6px; grid-template-columns: auto 1fr auto; } #top .who, .when, .res .stat { display: none; } .crest { padding: 0 3px 0 0; height: 46px; border-radius: 14px; } .badge { width: 46px; height: 50px; margin: -2px 0 -2px 3px; } .badge b { font-size: 19px; } .clock { height: 46px; padding: 0 4px; gap: 0; justify-self: center; } .speed { gap: 2px; } .speed button { width: 34px; height: 38px; } .speed .max { width: 40px; font-size: 12.5px; } .res { gap: 4px; } .res button { height: 46px; padding: 0 10px; gap: 5px; } .res .gear { width: 36px; padding: 0; } .res b { font-size: 15.5px; } .res .coin { width: 22px; height: 22px; margin-left: -4px; }
   #nav { left: 0; right: 0; bottom: 0; transform: none; border-radius: 20px 20px 0 0; padding: 6px 4px calc(5px + env(safe-area-inset-bottom)); gap: 0; justify-content: space-between; } #nav button { flex: 1; width: auto; min-width: 0; padding: 7px 0; } #nav button:not(.go) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #nav .gi { width: 29px; height: 29px; } #nav .go { flex: 0 0 72px; margin: -18px 2px 0; padding: 8px 0; border-radius: 18px; } #nav .go .gi { width: 36px; height: 36px; } #nav .go span { font-size: 12px; font-stretch: 92%; white-space: nowrap; } #nav em { right: 1px; top: 0; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; padding: 0 4px; box-shadow: 0 0 0 2px var(--panel); }
