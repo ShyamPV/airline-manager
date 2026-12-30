@@ -24,6 +24,7 @@ const signed = n => `<b class="${cls(Math.round(n))}">${money(n, true)}</b>`;
 const pct = n => `${Math.round(n * 100)}%`;
 const km = n => `${num(n)} km`;
 const hrs = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+const nth = n => n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
 const many = (n, one, more) => `${num(n)} ${n === 1 ? one : more || one + 's'}`;
 const dayName = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
 const when = (S, t) => { const d = new Date(Date.UTC(2027, 0, 4) + t * 36e5); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };

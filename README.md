@@ -39,6 +39,7 @@ The world doesn't stand still:
 - **World events.** Typhoons cross the map and close airports on their way, volcanoes ground flights, controllers strike, airspace closes, fuel and parts run short, and travel booms bring extra passengers. The list on the left of the map shows what is going on. Click one to see what it does, which of your routes it touches and what helps.
 - **Decisions.** Now and then the game stops and asks: a pay claim, a charter, a rival's price war, aircraft going cheap. You have a week to answer. If you don't, the last option happens. In Settings you can stop them from opening by themselves.
 - **Rivals.** From the second year they buy each other and new ones appear, and the leaders grow faster as you get close to them.
+- **The league** has two tables: passengers, and tonnes of cargo. Six cargo airlines lead the second one and compete with you for freight.
 - **The weather desk** at HQ saves some of the flights that events would cost you.
 
 Things that matter:

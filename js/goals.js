@@ -7,6 +7,7 @@
   const cities = S => new Set(ends(S)).size;
   const regions = (S, Sim) => new Set(ends(S).map(c => Sim.AP[c].region)).size;
   const lands = (S, Sim) => new Set(S.stats.visited.map(c => Sim.AP[c].iso)).size;
+  const haul = (S, Sim) => S.hist.length ? Sim.league(S, 'tonnes').findIndex(a => a.you) + 1 : 99;
   const place = (S, Sim) => S.hist.length ? Sim.league(S).findIndex(a => a.you) + 1 : 99;
   const rights = S => S.rights.open.length, earned = S => !S.rights.free;      // a sandbox airline has every permit from the start, so there is nothing to win
   const busy = S => S.planes.filter(p => p.rot.length);
@@ -98,6 +99,9 @@
     { g: 'cargo', id: 'mt10', tier: 4, name: 'Carry ten million tonnes', how: 'Years of booms, rushes and full holds.', at: S => S.stats.tonnes, need: 10 * M, reward: 1e8 },
     { g: 'cargo', id: 'both', tier: 3, name: 'Earn $5M from cargo in a week', how: 'Freighters between big cargo cities, above all in a boom.', at: S => S.hist.length ? last(S).rev.c : 0, need: 5 * M, reward: 1e7, cash: 1 },
     { g: 'cargo', id: 'c100', tier: 4, name: 'Earn $100M from cargo in a week', how: 'A fleet of big freighters in a freight boom.', at: S => S.hist.length ? last(S).rev.c : 0, need: 100 * M, reward: 5e7, cash: 1 },
+    { g: 'cargo', id: 'haul10', tier: 3, name: 'Enter the cargo top ten', how: 'Ranked by tonnes a week in League.', at: (S, Sim) => haul(S, Sim) <= 10 ? 1 : 0, need: 1, reward: 2e7 },
+    { g: 'cargo', id: 'haul3', tier: 4, name: 'Stand on the cargo podium', how: 'Reach the top three of the cargo league. Cargo airlines hold it now.', at: (S, Sim) => haul(S, Sim) <= 3 ? 1 : 0, need: 1, reward: 5e7 },
+    { g: 'cargo', id: 'haul1', tier: 4, name: 'Move the world', how: 'Carry more cargo than any other airline.', at: (S, Sim) => haul(S, Sim) === 1 ? 1 : 0, need: 1, reward: 0 },
     { g: 'cargo', id: 'box10', tier: 2, name: 'Fly ten cargo aircraft', how: 'Freighters, or jets with the seats out.', at: decks, need: 10, reward: 5e6 },
     { g: 'cargo', id: 'rush5', tier: 2, name: 'Fly to five cargo rushes', how: 'Orange pins on the map mark them.', at: S => S.stats.rushes, need: 5, reward: 3e6 },
     { g: 'cargo', id: 'rush40', tier: 4, name: 'Fly to 40 cargo rushes', how: 'Orange pins on the map mark them.', at: S => S.stats.rushes, need: 40, reward: 3e7 },

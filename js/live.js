@@ -144,7 +144,7 @@
 
     // ---------- rivals join forces, and new ones appear ----------
     function merge(S) {
-      const l = S.rivals.filter(v => !v.dead).sort((a, b) => b.pax - a.pax); if (l.length < 10) return false;
+      const l = S.rivals.filter(v => !v.dead && !v.cargo).sort((a, b) => b.pax - a.pax); if (l.length < 10) return false;
       const a = l[Math.floor(rnd(S) * 3)], b = l.slice(3, 11).sort((p, q) => p.trend - q.trend)[Math.floor(rnd(S) * 3)];
       for (const q of b.routes) { const old = a.routes.find(z => (z.a === q.a && z.b === q.b) || (z.a === q.b && z.b === q.a)); if (old) old.freq = Math.min(110, old.freq + q.freq); else a.routes.push(q); }
       a.quality = Math.round((a.quality * 2 + b.quality) / 3); a.hub2 = a.hub2 || b.hub; b.dead = true; b.routes = []; b.pax = 0; S.live.merged++;
@@ -200,7 +200,7 @@
         opts: (S, d) => [{ label: 'Call in the experts', text: 'Fixed today.', cost: d.cost }, { label: 'Fix it ourselves', text: `40% fewer passengers for about ${days(d.n)}.` }],
         pick(S, d, i) { if (i === 0) return say(1, 'The experts have tickets on sale again within the hour.'); S.world.push({ n: S.nextId++, id: 'outage', icon: 'monitor-x', label: 'Booking system down', place: 'Your airline', tip: 'Sales recover as soon as it is fixed.', all: true, pax: 0.6, from: S.t, until: S.t + d.n * 24, end: 'The booking system works again.' }); dirty(S); return say(0, 'Your technicians get to work. Bookings slow to a trickle.'); } },
       war: { icon: 'swords', from: 7, w: 1.4,
-        can(S) { const l = S.rivals.filter(v => !v.dead).map(v => ({ v, q: v.routes.filter(z => z.fare > 0.72 && E.findRoute(S, z.a, z.b)) })).filter(o => o.q.length >= 2); if (!l.length) return null; const o = pick(S, l); return { v: o.v.id, n: o.q.length, a: share(S, 0.05), b: share(S, 0.12) }; }, ok: (S, d) => S.rivals.some(v => v.id === d.v && !v.dead),
+        can(S) { const l = S.rivals.filter(v => !v.dead && !v.cargo).map(v => ({ v, q: v.routes.filter(z => z.fare > 0.72 && E.findRoute(S, z.a, z.b)) })).filter(o => o.q.length >= 2); if (!l.length) return null; const o = pick(S, l); return { v: o.v.id, n: o.q.length, a: share(S, 0.05), b: share(S, 0.12) }; }, ok: (S, d) => S.rivals.some(v => v.id === d.v && !v.dead),
         title: (S, d) => `${S.rivals.find(v => v.id === d.v).name} is after your passengers`, text: (S, d) => `They plan to cut fares on ${d.n} routes you both fly. Word has reached you a week early.`,
         opts: (S, d) => [{ label: 'Advertise first', text: 'You win the argument before it starts. They drop the plan.', cost: d.a }, { label: 'Go all in', text: 'Free upgrades, new uniforms, the works. 60% chance they give up a third of their flights on those routes.', cost: d.b }, { label: 'Hold your nerve', text: 'Their fares fall 10% and stay low for a while.' }],
         pick(S, d, i) { const v = S.rivals.find(z => z.id === d.v), q = v.routes.filter(z => E.findRoute(S, z.a, z.b)), cut = k => { for (const z of q) z.fare = Math.max(0.6, +(z.fare - k).toFixed(2)); }; dirty(S);

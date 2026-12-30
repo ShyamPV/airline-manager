@@ -21,6 +21,15 @@
     { id: 'pampa', name: 'Pampa Austral', code: 'PA', hub: 'GRU', hub2: 'SCL', style: 'Full-service', size: 24, quality: 57, color: '#4b8f3a' },
     { id: 'andes', name: 'Andes Azul', code: 'AZ', hub: 'BOG', hub2: 'PTY', style: 'Full-service', size: 22, quality: 60, color: '#4a6fc4' },
   ];
+  // Cargo airlines carry no passengers. They fly between the big cargo airports and lead the cargo league.
+  const HAULERS = [
+    { id: 'nightowl', name: 'Night Owl Express', code: 'NX', hub: 'MEM', hub2: 'CGN', style: 'Cargo', size: 44, quality: 70, color: '#6a4fb3' },
+    { id: 'pearl', name: 'Pearl Freight', code: 'PF', hub: 'HKG', hub2: 'PVG', style: 'Cargo', size: 30, quality: 66, color: '#1f8f8a' },
+    { id: 'kestrel', name: 'Kestrel Cargo', code: 'KC', hub: 'LEJ', hub2: 'LUX', style: 'Cargo', size: 38, quality: 64, color: '#8a5a2b' },
+    { id: 'caravan', name: 'Caravan Air Cargo', code: 'CV', hub: 'DOH', hub2: 'NBO', style: 'Cargo', size: 32, quality: 62, color: '#b0713a' },
+    { id: 'polar', name: 'Polar Freight', code: 'PL', hub: 'ANC', hub2: 'ICN', style: 'Cargo', size: 24, quality: 60, color: '#4b7fa8' },
+    { id: 'tucano', name: 'Tucano Cargo', code: 'TC', hub: 'MIA', hub2: 'VCP', style: 'Cargo', size: 22, quality: 55, color: '#3f9a5a' },
+  ];
 
   const PROJECTS = [
     { id: 'eco', name: 'Fuel-saving programme', text: 'Lighter seats, better flight plans, cleaner engines.', gain: 'Fuel burn −3% per stage', days: 30, cost: [2e6, 7e6, 22e6, 60e6] },
@@ -112,6 +121,6 @@
     ['#4c5a12', '#f4d84f', 'Olive'],
   ];
 
-  const out = { RIVALS, PROJECTS, CITY_EVENTS, CARGO_EVENTS, FREIGHT, ECONOMY, GOALS, GROUPS, REGIONS, LIVERIES, PERKS, RANKS };
+  const out = { RIVALS, HAULERS, PROJECTS, CITY_EVENTS, CARGO_EVENTS, FREIGHT, ECONOMY, GOALS, GROUPS, REGIONS, LIVERIES, PERKS, RANKS };
   if (typeof module === 'object' && module.exports) module.exports = out; else root.CONTENT = out;
 })(this);

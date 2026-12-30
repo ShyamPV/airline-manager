@@ -197,10 +197,11 @@
     if (k === 'c') A *= 1 + 0.2 * (lvl(S, a, 'cargo') + lvl(S, b, 'cargo'));
     return A;
   }
+  const holdOf = q => q.hold || q.seats * 0.03;      // tonnes a rival's flight has room for
   function rivalPull(S, x, a, b, k) {
     let A = 0;
     for (const { v, q } of x.rival[pair(a, b)] || []) {
-      const s = k === 'y' ? q.seats * 0.9 : k === 'j' ? q.seats * 0.07 * v.prem : k === 'f' ? q.seats * 0.012 * v.prem : q.seats * 0.03;
+      const s = k === 'y' ? q.seats * 0.9 : k === 'j' ? q.seats * 0.07 * v.prem : k === 'f' ? q.seats * 0.012 * v.prem : holdOf(q);
       A += q.freq * Math.pow(s / CLS[k].ref, CLS[k].exp) * Math.exp(-CLS[k].beta * (q.fare - 1)) * Math.exp(CLS[k].gamma * (v.quality - 50) / 50) * 0.9;
     }
     return A;
@@ -704,18 +705,29 @@
       S.rivals.push(v);
       fillRival(S, v, R.size);
     }
+    addHaulers(S);
     scoreRivals(S);
   }
   // Gives a rival its first routes: the biggest markets from its hubs, with some luck
+  // Cargo airlines have their own run of luck, so the rest of the world turns out the same with or without them
+  function aside(S, id, f) { const keep = S.seed; let h = keep ^ 0x5bd1e995; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193); S.seed = h | 0; f(); S.seed = keep; }
+  function addHaulers(S, scale = 1) {
+    for (const R of CONTENT.HAULERS) {
+      if (S.rivals.some(v => v.id === R.id) || !AP[R.hub]) continue;
+      const v = { id: R.id, name: R.name, code: R.code, hub: R.hub, hub2: R.hub2, style: R.style, color: R.color, quality: R.quality, prem: 0, cargo: true, routes: [], pax: 0, tonnes: 0, lf: 0.7, trend: 0, dead: false };
+      S.rivals.push(v); aside(S, R.id, () => fillRival(S, v, R.size * scale));
+    }
+  }
   function fillRival(S, v, size) {
     for (const hub of [v.hub, v.hub2].filter(Boolean)) {
       const n = Math.round(size * (hub === v.hub ? 1 : 0.6));
-      const list = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code).total * range(S, 0.5, 1.5)]).sort((p, q) => q[1] - p[1]).slice(0, n);
+      const list = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code)[v.cargo ? 'c' : 'total'] * range(S, 0.5, 1.5)]).sort((p, q) => q[1] - p[1]).slice(0, n);
       for (const [c] of list) rivalOpen(S, v, hub, c);
     }
   }
   const rivalFits = (v, a, b) => { const d = dist(a, b); return d > 200 && d < (v.style === 'Low-cost' ? 4500 : 13500) && !v.routes.some(q => pair(q.a, q.b) === pair(a, b)); };
   function rivalOpen(S, v, a, b) {
+    if (v.cargo) { const c = market(a, b).c, hold = dist(a, b) < 1500 ? 24 : dist(a, b) < 4500 ? 55 : 105; v.routes.push({ a, b, seats: 0, hold, freq: clamp(Math.round(c * 0.3 * range(S, 0.7, 1.2) / hold / 0.7), 2, 70), fare: 1, lf: 0.7 }); return; }
     const d = dist(a, b), m = market(a, b).total, seats = d < 700 && m < 2500 ? 78 : d < 5000 ? 180 : 310;
     v.routes.push({ a, b, seats, freq: clamp(Math.round(m * 0.13 * range(S, 0.7, 1.2) / seats / 0.8), 2, 70), fare: v.style === 'Low-cost' ? 0.82 : v.style === 'Premium' ? 1.12 : 1, lf: 0.8 });
   }
@@ -723,24 +735,29 @@
     dirty(S); const x = X(S);
     for (const v of S.rivals) {
       if (v.dead) continue;
-      let pax = 0, seats = 0;
+      let pax = 0, seats = 0, tonnes = 0, hold = 0;
       for (const q of v.routes) {
-        const m = market(q.a, q.b), T = m.total * S.econ.mult, base = T / CLS.y.ref;
+        const m = market(q.a, q.b), you = findRoute(S, q.a, q.b), as = you && assignsOf(S, you.id);
+        // Cargo: under the floor of a passenger aircraft, or a whole freighter full
+        const room = holdOf(q), Tc = m.c * Math.sqrt(cargoIndex(S)), C = CLS.c, own = q.freq * Math.pow(room / C.ref, C.exp) * Math.exp(-C.beta * (q.fare - 1)) * 0.9;
+        const full = spill(Tc * own / (rivalPull(S, x, q.a, q.b, 'c') + (you ? pull(S, you.a, you.b, 'c', you.fare.c, as) : 0) + Tc / C.ref * (background(m.total) + 0.3)) * (q.hold ? 1 + BIG : 1) / (q.freq * room));
+        tonnes += full * q.freq * room * 2; hold += q.freq * room * 2; if (v.cargo) { q.drop = q.lf - full; q.lf = full; continue; }
+        const T = m.total * S.econ.mult, base = T / CLS.y.ref;
         const mine = q.freq * Math.sqrt(q.seats * 0.9 / CLS.y.ref) * Math.exp(-CLS.y.beta * (q.fare - 1)) * Math.exp(CLS.y.gamma * (v.quality - 50) / 50) * 0.9;
-        const you = findRoute(S, q.a, q.b), A = you ? pull(S, you.a, you.b, 'y', you.fare.y, assignsOf(S, you.id)) : 0;
+        const A = you ? pull(S, you.a, you.b, 'y', you.fare.y, as) : 0;
         const D = T * mine / (rivalPull(S, x, q.a, q.b, 'y') + A + base * (background(m.total) + 0.3)) * 1.12;
         const was = q.lf; q.lf = spill(D / (q.freq * q.seats)); q.drop = was - q.lf;
         pax += q.lf * q.freq * q.seats * 2; seats += q.freq * q.seats * 2;
       }
-      v.trend = v.pax ? pax / v.pax - 1 : 0; v.pax = Math.round(pax); v.lf = seats ? pax / seats : 0;
+      v.trend = v.cargo ? v.tonnes ? tonnes / v.tonnes - 1 : 0 : v.pax ? pax / v.pax - 1 : 0; v.pax = Math.round(pax); v.tonnes = Math.round(tonnes); v.lf = v.cargo ? hold ? tonnes / hold : 0 : seats ? pax / seats : 0;
       v.fleet = Math.max(1, Math.round(sum(v.routes, q => q.freq * (2 * dist(q.a, q.b) / 830 + 2.4)) / 105));
-      v.value = Math.round(v.fleet * (v.style === 'Low-cost' ? 26e6 : 42e6) + v.pax * 9000);
+      v.value = Math.round(v.fleet * (v.style === 'Low-cost' ? 26e6 : v.cargo ? 58e6 : 42e6) + v.pax * 9000 + (v.cargo ? v.tonnes * 20000 : 0));
     }
   }
   function rivalsWeek(S) {
-    const push = live.heat(S), front = new Set(S.rivals.filter(v => !v.dead).sort((a, b) => b.pax - a.pax).slice(0, 5));
-    for (const v of S.rivals) {
-      if (v.dead || rnd(S) > 0.75) continue;
+    const push = live.heat(S), front = new Set(S.rivals.filter(v => !v.dead && !v.cargo).sort((a, b) => b.pax - a.pax).slice(0, 5));
+    const plan = v => {
+      if (v.dead || rnd(S) > 0.75) return;
       for (let i = 0; i < 3 && v.routes.length; i++) {
         const q = pick(S, v.routes);
         if (q.lf > 0.86) q.freq = Math.min(110, q.freq + Math.ceil(q.freq * 0.08));
@@ -748,17 +765,19 @@
       }
       if (rnd(S) < 0.16 * S.diff.rival * (front.has(v) ? push : 1) && v.lf > 0.7) {
         const hub = v.hub2 && rnd(S) < 0.4 ? v.hub2 : v.hub;
-        const c = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code).total * range(S, 0.4, 1.6)]).sort((p, q) => q[1] - p[1])[0];
-        if (c) { rivalOpen(S, v, hub, c[0]); const you = findRoute(S, hub, c[0]); if (you) news(S, 'bad', `${v.name} starts flying ${AP[hub].city} to ${AP[c[0]].city} against you.`, { route: you.id }); }
+        const c = AIRPORTS.filter(a => a.code !== hub && rivalFits(v, hub, a.code)).map(a => [a.code, market(hub, a.code)[v.cargo ? 'c' : 'total'] * range(S, 0.4, 1.6)]).sort((p, q) => q[1] - p[1])[0];
+        if (c) { rivalOpen(S, v, hub, c[0]); const you = findRoute(S, hub, c[0]); if (you) news(S, 'bad', `${v.name} starts flying ${v.cargo ? 'cargo from ' : ''}${AP[hub].city} to ${AP[c[0]].city} against you.`, { route: you.id }); }
       }
       // Where you hurt them, they fight back on price.
       for (const q of v.routes) {
         const you = findRoute(S, q.a, q.b);
-        if (you && perfOf(S, you.id).share.y > 0.12 && q.fare > 0.74 && rnd(S) < 0.1 * S.diff.rival) {
-          q.fare = +(q.fare - 0.06).toFixed(2); news(S, 'bad', `${v.name} cuts fares on ${AP[q.a].city} to ${AP[q.b].city}.`, { route: you.id });
+        if (you && perfOf(S, you.id).share[v.cargo ? 'c' : 'y'] > 0.12 && q.fare > 0.74 && rnd(S) < 0.1 * S.diff.rival) {
+          q.fare = +(q.fare - 0.06).toFixed(2); news(S, 'bad', `${v.name} cuts ${v.cargo ? 'cargo rates' : 'fares'} on ${AP[q.a].city} to ${AP[q.b].city}.`, { route: you.id });
         } else if (q.fare < 0.95 && !you && rnd(S) < 0.05) q.fare = +(q.fare + 0.04).toFixed(2);
       }
-    }
+    };
+    for (const v of S.rivals) if (!v.cargo) plan(v);
+    for (const v of S.rivals) if (v.cargo) aside(S, v.id, () => plan(v));
     scoreRivals(S);
   }
 
@@ -1161,9 +1180,10 @@
     if (!L || t < L.dep) return { at: L ? L.a : p.base };
     return { a: L.a, b: L.b, f: clamp((t - L.dep) / (L.arr - L.dep), 0, 1), route: L.r, dep: L.dep, arr: L.arr };
   }
-  function league(S) {
-    const you = { you: true, id: 'you', name: S.name, color: S.livery.p, hub: S.home, style: '', routes: S.routes, pax: S.hist.length ? S.hist[S.hist.length - 1].pax : S.wk.pax, fleet: S.planes.length, value: airlineValue(S), quality: Math.round(S.rep), lf: S.hist.length && S.hist[S.hist.length - 1].seats ? S.hist[S.hist.length - 1].pax / S.hist[S.hist.length - 1].seats : 0 };
-    return [...S.rivals.filter(v => !v.dead), you].sort((a, b) => b.pax - a.pax);
+  // The world's airlines, by passengers or by tonnes of cargo a week. Cargo airlines only count in the second.
+  function league(S, by = 'pax') {
+    const you = { you: true, id: 'you', name: S.name, color: S.livery.p, hub: S.home, style: '', routes: S.routes, pax: S.hist.length ? S.hist[S.hist.length - 1].pax : S.wk.pax, tonnes: S.hist.length ? S.hist[S.hist.length - 1].tonnes || 0 : S.wk.tonnes, fleet: S.planes.length, value: airlineValue(S), quality: Math.round(S.rep), lf: S.hist.length && S.hist[S.hist.length - 1].seats ? S.hist[S.hist.length - 1].pax / S.hist[S.hist.length - 1].seats : 0 };
+    return [...S.rivals.filter(v => !v.dead && (by === 'tonnes' || !v.cargo)), you].sort((a, b) => b[by] - a[by]);
   }
 
   // Medals added to the game later, handed out quietly to airlines that already deserve them
@@ -1191,6 +1211,8 @@
     }
     // Saves from before licences and traffic rights
     if (!S.rights) permits.upgrade(S);
+    // Saves from before cargo airlines: they come in as big as the other rivals have grown
+    if (S.rivals.length && !S.rivals.some(v => v.cargo)) { const l = S.rivals.filter(v => !v.dead); addHaulers(S, clamp(sum(l, v => v.routes.length) / 800, 1, 2)); scoreRivals(S); }
     if (older) medalsDue(S);
     return S;
   }
