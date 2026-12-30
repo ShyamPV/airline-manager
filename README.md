@@ -1,6 +1,6 @@
 # Airline Manager
 
-Start an airline, paint it, and fly it anywhere. 971 airports, 90 aircraft types and 18 rival airlines, in a page that runs offline.
+Start a small airline at home, paint it, and work your way up to flying anywhere. 971 airports, 90 aircraft types and 18 rival airlines, in a page that runs offline.
 
 The globe is the game board. Everything else is a place you visit: the hangar, the showroom, your hub airports, the bank, headquarters, the world league and your awards.
 
@@ -10,11 +10,20 @@ To play offline, download the files and open `index.html` in a browser. There is
 
 ## How to play
 
-1. Name your airline, choose its colours and pick a home city on the globe. That city is your first hub.
-2. Press **New route** for the best ideas from your hub, or click any city and press **Plan a route here**. The planner lists every aircraft that can fly it, with a grade and a profit estimate. Once you have several hubs, a city's panel compares flying there from each of them. The planner also shows what the route makes with passengers and with cargo, and which pays more.
+1. Name your airline, choose its colours and pick a home city on the globe. That city is your first hub. The card shows where you may fly at first.
+2. Press **New route** for the best ideas from your hub, or click any open city and press **Plan a route here**. The planner lists every aircraft that can fly it, with a grade and a profit estimate. Once you have several hubs, a city's panel compares flying there from each of them. The planner also shows what the route makes with passengers and with cargo, and which pays more.
 3. Lease an aircraft (it arrives today) or buy one (cheaper in the long run, but you wait for delivery). Set trips and fares, then press **Open route**.
 4. Start the clock. Monday is payday.
-5. Grow: fill spare hours in the fleet, extend the terminal when departures run out, and open hubs on other continents.
+5. Grow: fill spare hours in the fleet, extend the terminal when departures run out, earn the permits to fly further, and open hubs on other continents.
+
+Where you may fly (the **Permits** page):
+
+- **You start as a domestic airline.** You can fly at home, up to 1,500 km. Airlines from small countries also get rights to a neighbour or two, and those from large, empty ones may fly a little further.
+- **Licences set how far.** Regional covers 3,500 km, Medium-haul 6,500 km, Long-haul 11,500 km, and Ultra-long-haul any distance. Each one asks for things like a level, a number of flights or good punctuality, then costs a fee and takes a few weeks of inspections.
+- **Regions open one at a time.** The Regional licence opens your home region. Every other region has conditions of its own: Europe wants young aircraft, East Asia wants flights on time, the Middle East wants a good name. Each region you open raises the bar for the next.
+- **Countries sell traffic rights.** An open region is only a shop window. You pay once for each country, and then you can fly to all of its cities. Busy countries cost more. Government affairs, a project at HQ, brings the price down.
+- **On the map,** dim cities are locked. Click one to see what is missing, step by step.
+- The Sandbox start has every country open.
 
 Rewards:
 
@@ -22,7 +31,7 @@ Rewards:
 - **Contracts.** Up to three at a time, most with a deadline. Collect the reward when one is done.
 - **Challenges.** From level 4 you can take on one of 15 longer challenges at a time. Each has a bronze, a silver and a gold star, and gold also gives a perk.
 - **Grades.** Every route is marked S, A, B, C or D each week, from its load and its margin.
-- **Medals.** 107 of them, from bronze to diamond, with a bar that shows how close you are. Awards opens on the closest ones.
+- **Medals.** 115 of them, from bronze to diamond, with a bar that shows how close you are. Awards opens on the closest ones.
 - **Collections.** A passport stamp for every city and an album of the aircraft types you have flown.
 
 The world doesn't stand still:
@@ -46,7 +55,7 @@ The pin button beside any route or aircraft shows it on the map.
 
 Keys: `Space` pause, `1` `2` `3` speed, `N` new route, `/` find a city, `M` map, `G` globe or flat map, `Esc` close.
 
-The game saves in the browser by itself. Settings can write a backup file and load it again. Saves from older versions still open.
+The game saves in the browser by itself. Settings can write a backup file and load it again. Saves from older versions still open, and an airline from before permits keeps every country it has flown to.
 
 ## Files
 
@@ -56,6 +65,7 @@ The game saves in the browser by itself. Settings can write a backup file and lo
 | `js/aircraft.js` | The 90 aircraft |
 | `js/airports.js`, `js/world.js` | Airports and coastlines, made by `tools/build-data.cjs` from `tools/airport-list.txt` |
 | `js/live.js` | World events, decisions, challenges and rival takeovers. Has no page code. |
+| `js/permits.js` | Licences, regions and traffic rights: what they ask, what they cost, and where each airline starts. Has no page code. |
 | `js/goals.js` | The medals |
 | `js/content.js` | Rivals, projects, perks, ranks, city events, cargo rushes, colour schemes |
 | `js/map.js` | The globe and the flat map |
@@ -64,15 +74,18 @@ The game saves in the browser by itself. Settings can write a backup file and lo
 | `js/fx.js` | Coins, confetti and sounds |
 | `js/ui.js`, `js/dock.js`, `js/pages.js`, `js/main.js` | The interface: shared parts, side panel, scenes, start screens and clock |
 | `js/newsroom.js` | The interface for events, decisions, challenges and medals |
+| `js/rights.js` | The interface for permits |
 
-To change the difficulty, look at `DIFF` in `js/sim.js`. To add an aircraft, add a row to `js/aircraft.js`.
+To change the difficulty, look at `DIFF` in `js/sim.js`. To change how fast the world opens, look at `LICENCES`, `REGIONS` and `RISE` in `js/permits.js`. To add an aircraft, add a row to `js/aircraft.js`.
 
 ## Tests
 
 ```
 node --test tests/sim.test.cjs tests/world.test.cjs     rules and money
 node --test tests/live.test.cjs                         events, decisions, challenges and medals
-node tests/events.cjs desktop                           the same in a browser (also: phone)
+node --test tests/permits.test.cjs                      licences, regions and traffic rights
+node tests/permits.cjs desktop                          the same in a browser (also: phone)
+node tests/events.cjs desktop                           events, decisions, challenges and medals in a browser (also: phone)
 node tests/play.cjs desktop                             plays the game in a browser (also: phone)
 node tests/actions.cjs                                  presses the remaining buttons
 node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)

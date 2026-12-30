@@ -6,7 +6,7 @@ const phone = process.argv[2] === 'phone', kind = phone ? 'phone' : 'desktop', o
 
 // A small airline with a full schedule and a cargo rush at one of its cities
 const S = Sim.newGame({ name: 'Harbour Air Lines', code: 'HB', livery: { p: '#0b5563', a: '#ff9a3d' }, home: 'HKG', diff: 'easy', seed: 4 });
-S.cash = 9e8; S.hubs.HKG.gates = 5; Sim.dirty(S);
+S.cash = 9e8; S.hubs.HKG.gates = 5; S.rights = Sim.permits.everything(); Sim.dirty(S);
 for (const [c, type] of [['CGN', 'a339'], ['HND', 'a339'], ['SIN', 'a20n'], ['BKK', 'a20n'], ['SYD', 'b789'], ['PVG', 'a20n'], ['ANC', 'b77f'], ['DEL', 'a339']]) {
   const r = Sim.openRoute(S, 'HKG', c).route, got = Sim.acquire(S, { type, cfg: Sim.defaultCfg(Sim.TYPE[type]), how: 'lease', base: 'HKG' }); Sim.assign(S, got.planes[0].id, r.id, 99); Sim.optimiseFares(S, r.id);
 }

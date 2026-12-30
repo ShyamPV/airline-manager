@@ -1,7 +1,7 @@
 // Starting a game, the heads-up display, contracts, the clock, saving, and everything that ties the page together.
 const SAVE = 'airline-manager-save';
 const SPEEDS = [0, 1, 3, 10];      // game hours per second
-const NAV = [['routes', 'Routes'], ['fleet', 'Hangar'], ['shop', 'Showroom'], ['hubs', 'Hubs'], ['map', 'New route'], ['money', 'Bank'], ['company', 'HQ'], ['world', 'League'], ['journal', 'Awards']];
+const NAV = [['routes', 'Routes'], ['fleet', 'Hangar'], ['shop', 'Showroom'], ['hubs', 'Hubs'], ['permits', 'Permits'], ['map', 'New route'], ['money', 'Bank'], ['company', 'HQ'], ['world', 'League'], ['journal', 'Awards']];
 
 // ---------- the start screens ----------
 const NAMES = ['Aotea Air', 'Meridian', 'Blue Heron', 'Longitude', 'Kestrel Airways', 'Halcyon', 'Tern & Tide', 'Morepork Air', 'Pohutukawa', 'Wayfarer', 'Southerly', 'Juniper Jet', 'Lodestar', 'Skylark', 'Compass Rose', 'Albatross Air'];
@@ -22,7 +22,7 @@ function drawSetup() {
     const A = AP[D.home], base = CONTENT.RIVALS.filter(r => r.hub === D.home || r.hub2 === D.home).map(r => r.name), i = STEPS.indexOf(st);
     morph($('#setup'), `<div class="maker"><header><h1>${['Paint your airline', 'Choose your home', 'How will you start?'][i]}</h1><span class="dots" aria-label="Step ${i + 1} of 3">${STEPS.map((q, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span></header><div class="body">${
       st === 'paint' ? `<label class="field"><span>Airline name</span><input type="text" data-in="name" maxlength="26" value="${esc(D.name)}" autocomplete="off" spellcheck="false"></label><div class="field"><span>Colours</span>${swatches(D.livery)}</div>`
-      : st === 'home' ? `<p class="mute">Click a city on the globe, or search. Your first routes all start here.</p><div class="find">${searchBox()}</div><div class="card homecard"><h2>${esc(A.city)}</h2><p>${esc(A.country)}, ${D.home}</p><dl class="demand">${DEMAND.map(([n, k]) => `<div><dt>${n}</dt><dd>${blocks(A[k] / 10)}</dd></div>`).join('')}</dl><p class="mute">${num(A.pax, 1)} million passengers a year. ${base.length ? `${esc(base.join(' and '))} ${base.length > 1 ? 'are' : 'is'} based here too.` : 'No big rival is based here.'}</p></div><div class="field"><span>Or try</span><div class="chips">${['AKL', 'SIN', 'LHR', 'JFK', 'DXB', 'NAN'].filter(c => AP[c]).map(c => `<button type="button" data-do="home" data-id="${c}" aria-pressed="${c === D.home}">${esc(city(c))}</button>`).join('')}</div></div>`
+      : st === 'home' ? `<p class="mute">Click a city on the globe, or search. Your first routes all start here.</p><div class="find">${searchBox()}</div><div class="card homecard"><h2>${esc(A.city)}</h2><p>${esc(A.country)}, ${D.home}</p><dl class="demand">${DEMAND.map(([n, k]) => `<div><dt>${n}</dt><dd>${blocks(A[k] / 10)}</dd></div>`).join('')}</dl><p class="mute">${num(A.pax, 1)} million passengers a year. ${base.length ? `${esc(base.join(' and '))} ${base.length > 1 ? 'are' : 'is'} based here too.` : 'No big rival is based here.'}</p></div>${startNote(D)}<div class="field"><span>Or try</span><div class="chips">${['AKL', 'SIN', 'LHR', 'JFK', 'DXB', 'NAN'].filter(c => AP[c]).map(c => `<button type="button" data-do="home" data-id="${c}" aria-pressed="${c === D.home}">${esc(city(c))}</button>`).join('')}</div></div>`
       : `<div class="diffs">${Object.values(Sim.DIFF).map((d, k) => `<button type="button" data-do="diff" data-v="${d.id}" aria-pressed="${D.diff === d.id}">${coin()}<span><b>${d.name}</b><strong>${money(d.cash).replace(/\.0+M/, 'M').replace(/\.0+B/, 'B')}</strong><small>${d.text}</small></span></button>`).join('')}</div>`}</div>
       <footer>${btn('Back', 'step', { v: i ? STEPS[i - 1] : 'title' }, { icon: 'arrow-left' })}${i < 2 ? btn('Next', 'step', { v: STEPS[i + 1] }, { cls: 'main', off: !D.name.trim() }) : btn('Start flying', 'start', {}, { cls: 'main', icon: 'plane', off: !D.name.trim() })}</footer></div>`);
   }
@@ -30,7 +30,7 @@ function drawSetup() {
   const phone = innerWidth < 820; GameMap.setInset(st === 'title' || phone ? 0 : 470, phone ? innerHeight * 0.5 : st === 'title' ? innerHeight * 0.06 : 0);
 }
 act.step = d => {
-  ui.step = d.v; if (d.v === 'home') { GameMap.opt.idle = false; GameMap.opt.sel = { city: ui.draft.home }; GameMap.focus(ui.draft.home, 1.5, 1100); } else { GameMap.opt.idle = true; GameMap.opt.sel = null; }
+  ui.step = d.v; if (d.v === 'home') { GameMap.opt.idle = false; GameMap.opt.sel = { city: ui.draft.home }; showStart(ui.draft.home); GameMap.focus(ui.draft.home, 1.5, 1100); } else { GameMap.opt.idle = true; GameMap.opt.sel = GameMap.opt.range = GameMap.opt.open = null; }
   if (d.v === 'title') GameMap.go(174, -8, 1, 1100); drawSetup(); const h = $('#setup'); h.scrollTop = 0; const f = $('#setup [data-in=name]'); if (d.v === 'paint' && f && innerWidth > 820) f.focus();
 };
 act.home = d => pickHome(d.id);
@@ -47,16 +47,16 @@ function drawLivery() { const html = `<h2>Repaint the fleet</h2><div class="hang
 act.repaint = () => { ui.S.livery = ui.repaint; closeDialog(); paint(ui.S.livery); Fx.confetti(null, 90); Sound.stamp(); };
 
 act.start = () => {
-  const go = () => { const D = ui.draft; begin(Sim.newGame({ name: D.name.trim(), code: codeOf(D.name), livery: { ...D.livery }, home: D.home, diff: D.diff })); select({ kind: 'new' }); GameMap.focus(D.home, 1.5, 1600); store(); Sound.level(); Fx.confetti(null, 110); moment({ art: Art.tail(D.livery), title: `${D.name.trim()} is cleared for take-off`, sub: `Level 1: ${Sim.rankOf(1)}`, ms: 4200 }); };
+  const go = () => { const D = ui.draft; begin(Sim.newGame({ name: D.name.trim(), code: codeOf(D.name), livery: { ...D.livery }, home: D.home, diff: D.diff })); select({ kind: 'new' }); GameMap.focus(D.home, 1.5, 1600); store(); Sound.level(); Fx.confetti(null, 110); moment({ art: Art.tail(D.livery), title: `${D.name.trim()} is cleared for take-off`, sub: D.diff === 'free' ? `Level 1: ${Sim.rankOf(1)}` : `Domestic licence, ${upTo(Permits.reach(ui.S))}`, ms: 4200 }); };
   const S = savedGame(); if (S && !S.over) confirmBox('Replace your saved airline?', `Starting again overwrites ${esc(S.name)}. Save a backup from Settings first if you want to keep it.`, 'Start new', go, true); else go();
 };
 act.resume = () => { const S = savedGame(); if (S) begin(S); else toast('That save could not be opened.', 'no'); };
 function begin(S) {
   ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view.hub = S.home; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
-  $('#app').className = 'play'; GameMap.opt.plain = false; morph($('#setup'), ''); morph($('#hero'), ''); GameMap.opt.idle = false; GameMap.state = S; GameMap.opt.night = ui.prefs.night; GameMap.opt.rivals = ui.prefs.rivals; paint(S.livery); GameMap.setMode(ui.prefs.globe ? 'globe' : 'flat'); GameMap.focus(S.home, 1.4, 1200); ui.dirty = true;
+  $('#app').className = 'play'; GameMap.opt.plain = false; morph($('#setup'), ''); morph($('#hero'), ''); GameMap.opt.idle = false; GameMap.opt.open = null; GameMap.state = S; GameMap.opt.night = ui.prefs.night; GameMap.opt.rivals = ui.prefs.rivals; paint(S.livery); GameMap.setMode(ui.prefs.globe ? 'globe' : 'flat'); GameMap.focus(S.home, 1.4, 1200); ui.dirty = true;
 }
 function openSetup() {
-  ui.back = ui.S; ui.S = null; ui.sel = null; ui.moments = []; ui.draft = newDraft(); ui.step = 'title'; GameMap.state = null; GameMap.setMode('globe'); GameMap.opt.idle = true; GameMap.opt.sel = GameMap.opt.preview = GameMap.opt.range = null; $('#app').className = 'setup';
+  ui.back = ui.S; ui.S = null; ui.sel = null; ui.moments = []; ui.draft = newDraft(); ui.step = 'title'; GameMap.state = null; GameMap.setMode('globe'); GameMap.opt.idle = true; GameMap.opt.sel = GameMap.opt.preview = GameMap.opt.range = GameMap.opt.open = null; $('#app').className = 'setup';
   for (const s of ['#top', '#nav', '#find', '#tools', '#legend', '#quests', '#toasts', '#dock', '#page', '#banner']) morph($(s), ''); $('#dock').hidden = $('#page').hidden = true; GameMap.go(174, -8, 1, 1200);
   const S = savedGame(); paint(S && !S.over ? S.livery : ui.draft.livery); drawSetup(); if (!(S && !S.over)) redraft();
 }
@@ -77,7 +77,7 @@ act.import = () => { const f = document.createElement('input'); f.type = 'file';
 const searchBox = () => {
   const q = (ui.q || '').trim().toLowerCase(), S = ui.S; let hits = [];
   if (q) {
-    hits = Sim.AIRPORTS.map(a => { const n = a.city.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), s = a.code.toLowerCase() === q ? 5 : n.startsWith(q) || a.city.toLowerCase().startsWith(q) ? 4 : n.includes(q) ? 2 : a.country.toLowerCase().startsWith(q) ? 1 : 0; return [s ? s * 1000 + a.pax : 0, a]; }).filter(h => h[0]).sort((a, b) => b[0] - a[0]).slice(0, 7).map(([, a]) => ({ d: `data-do="findcity" data-id="${a.code}"`, t: a.city, s: `${a.country}, ${a.code}`, i: S && S.hubs[a.code] ? 'warehouse' : 'map' }));
+    hits = Sim.AIRPORTS.map(a => { const n = a.city.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), s = a.code.toLowerCase() === q ? 5 : n.startsWith(q) || a.city.toLowerCase().startsWith(q) ? 4 : n.includes(q) ? 2 : a.country.toLowerCase().startsWith(q) ? 1 : 0; return [s ? s * 1000 + a.pax : 0, a]; }).filter(h => h[0]).sort((a, b) => b[0] - a[0]).slice(0, 7).map(([, a]) => ({ d: `data-do="findcity" data-id="${a.code}"`, t: a.city, s: `${a.country}, ${a.code}`, i: !S ? 'map' : S.hubs[a.code] ? 'warehouse' : openSet(S).has(a.code) ? 'map' : 'lock' }));
     if (S) hits.push(...S.planes.filter(p => p.reg.toLowerCase().includes(q)).slice(0, 3).map(p => ({ d: `data-do="findplane" data-id="${p.id}"`, t: p.reg, s: TYPE[p.type].name, i: 'plane' })));
   }
   return `<div class="search">${icon('search')}<input type="text" id="q" data-in="q" value="${esc(ui.q || '')}" placeholder="${S ? 'Find a city or aircraft' : 'Search cities'}" aria-label="Find a city" autocomplete="off" spellcheck="false">${q ? `<ul>${hits.map(h => `<li><button type="button" ${h.d}>${icon(h.i)}<b>${esc(h.t)}</b><small>${esc(h.s)}</small></button></li>`).join('') || '<li class="mute">No match. The game covers ${Sim.AIRPORTS.length} airports.</li>'}</ul>` : ''}</div>`;
@@ -85,7 +85,7 @@ const searchBox = () => {
 input.q = v => { ui.q = v; ui.S ? morph($('#find'), searchBox()) : drawSetup(); };
 act.findcity = d => { ui.q = ''; const i = $('#q'); if (i) { i.value = ''; i.blur(); } if (ui.S) { morph($('#find'), searchBox()); act.city(d); } else pickHome(d.id); };
 act.findplane = d => { ui.q = ''; const i = $('#q'); i.value = ''; i.blur(); morph($('#find'), searchBox()); act.plane(d); act.follow(d); };
-function pickHome(c) { ui.draft.home = c; if (ui.step !== 'home') return; GameMap.opt.idle = false; GameMap.opt.sel = { city: c }; GameMap.focus(c, 1.7); drawSetup(); }
+function pickHome(c) { ui.draft.home = c; if (ui.step !== 'home') return; GameMap.opt.idle = false; GameMap.opt.sel = { city: c }; showStart(c); GameMap.focus(c, 1.7); drawSetup(); }
 
 // ---------- big moments: one at a time, top and centre ----------
 function moment(m) { const q = ui.moments, l = q[q.length - 1]; if (m.goal && l && l.goal && q.length > 1) { l.goal += m.goal; l.title = `${l.goal} medals earned`; l.sub = 'See them all in Awards.'; return; } if (q.length < 5) q.push({ id: Math.random(), ms: 2600, ...m }); }
@@ -106,10 +106,10 @@ act.pays = () => { ui.prefs.pays = !ui.prefs.pays; savePrefs(); };
 const payFrom = S => ui.sel && ui.sel.kind === 'plan' && ui.plan ? ui.plan.a : S.hubs[ui.from] ? ui.from : S.home;
 function payTick(S) {
   const o = GameMap.opt; if (!ui.prefs.pays) { o.pays = null; ui.payKey = ''; return; }
-  const from = payFrom(S), key = [from, S.frt.id, S.econ.id, S.hubs[from].gates, Sim.date(S).getUTCMonth(), S.events.map(e => e.city + e.id).join('.'), S.world.filter(e => !e.path).map(e => e.n).join('.')].join();
+  const from = payFrom(S), key = [from, S.rights.open.length, S.rights.lic, S.frt.id, S.econ.id, S.hubs[from].gates, Sim.date(S).getUTCMonth(), S.events.map(e => e.city + e.id).join('.'), S.world.filter(e => !e.path).map(e => e.n).join('.')].join();
   if (ui.payKey !== key) { if (!o.pays || ui.payHub !== from) o.pays = new Map(); ui.payKey = key; ui.payHub = from; ui.payAt = 0; }
   const list = ui.payList || (ui.payList = Sim.AIRPORTS.slice().sort((a, b) => b.pax + b.cargo - a.pax - a.cargo));
-  for (let k = 0; k < 30 && ui.payAt < list.length; k++) { const c = list[ui.payAt++].code; if (c === from) continue; const v = Sim.pays(S, from, c), p = v.pax || 0, q = v.cargo || 0; o.pays.set(c, p <= 0 && q <= 0 ? 'none' : q > p ? 'cargo' : 'pax'); }
+  for (let k = 0; k < 30 && ui.payAt < list.length; k++) { const c = list[ui.payAt++].code; if (c === from) continue; if (barredFrom(S, from, c)) { o.pays.delete(c); continue; } const v = Sim.pays(S, from, c), p = v.pax || 0, q = v.cargo || 0; o.pays.set(c, p <= 0 && q <= 0 ? 'none' : q > p ? 'cargo' : 'pax'); }
 }
 act.quests = () => { ui.questsOpen = !ui.questsOpen; };
 function drawFrame() {
@@ -122,16 +122,16 @@ function drawFrame() {
   const idle = S.planes.filter(p => !p.rot.length && !p.check).length, full = Object.keys(S.hubs).some(c => Sim.departures(S, c) >= Sim.gateCap(S, c) * 0.97), ready = S.quests.filter(z => z.done).length + (S.perkPts ? 1 : 0) + (!S.trial && S.trialOffer && Live.trialOpen(S) && ui.trialSeen !== S.trialOffer.t ? 1 : 0), map = ui.page === 'map';
   morph($('#nav'), NAV.map(([id, name]) => {
     if (id === 'map') return map ? `<button type="button" class="go" data-do="newroute" aria-label="New route">${gicon('newroute')}<span>New route</span></button>` : `<button type="button" class="go" data-do="page" data-v="map" aria-label="Back to the map">${gicon('map')}<span>World</span></button>`;
-    const n = id === 'fleet' ? idle : id === 'journal' ? ready : 0;
-    return `<button type="button" data-do="page" data-v="${id}"${ui.page === id ? ' aria-current="page"' : ''}>${gicon(id)}<span>${name}</span>${n ? `<em aria-label="${id === 'fleet' ? n + ' idle' : n + ' to collect'}">${n > 99 ? '99+' : n}</em>` : id === 'hubs' && full ? '<em aria-label="Terminal full">!</em>' : ''}</button>`;
+    const n = id === 'fleet' ? idle : id === 'journal' ? ready : id === 'permits' ? permitsReady(S) : 0;
+    return `<button type="button" data-do="page" data-v="${id}"${ui.page === id ? ' aria-current="page"' : ''}>${gicon(id)}<span>${name}</span>${n ? `<em aria-label="${id === 'fleet' ? n + ' idle' : id === 'permits' ? 'Ready for you' : n + ' to collect'}">${id === 'permits' ? '!' : n > 99 ? '99+' : n}</em>` : id === 'hubs' && full ? '<em aria-label="Terminal full">!</em>' : ''}</button>`;
   }).join(''));
   $('#find').hidden = $('#tools').hidden = $('#quests').hidden = !map; $('#legend').hidden = !map || !ui.prefs.pays;
   if (map && ui.prefs.pays) morph($('#legend'), `<b>From ${esc(city(payFrom(S)))}</b>${['pax', 'cargo'].map(k => `<span><i class="dot2 ${k}"></i>${SIDE[k][0]} pay${k === 'cargo' ? 's' : ''} more</span>`).join('')}<span><i class="dot2"></i>Neither pays</span>`);
   if (map) {
     if (!$('#find').firstChild) morph($('#find'), searchBox());
     morph($('#tools'), `<button type="button" data-do="zoom" data-v="1.5" aria-label="Zoom in">${icon('plus')}</button><button type="button" data-do="zoom" data-v="0.667" aria-label="Zoom out">${icon('minus')}</button><button type="button" data-do="globe" aria-label="${ui.prefs.globe ? 'Flat map' : 'Globe'} (G)" data-tip="${ui.prefs.globe ? 'Flat map' : 'Globe'} (G)">${icon(ui.prefs.globe ? 'map' : 'globe')}</button><button type="button" data-do="rivals" aria-pressed="${ui.prefs.rivals}" aria-label="Rival routes" data-tip="Rival routes">${icon('eye')}</button><button type="button" data-do="pays" aria-pressed="${!!ui.prefs.pays}" aria-label="Passengers or cargo, city by city" data-tip="Passengers or cargo, city by city">${icon('package')}</button>`);
-    const N = nextGoal(S), g = N && N.g, qs = S.quests.slice().sort((a, b) => b.done - a.done);
-    morph($('#quests'), `${askCard(S)}<ul class="quests${ui.questsOpen ? ' open' : ''}">${qs.filter(z => z.done).map(z => questRow(S, z)).join('')}${g ? `<li class="quest goal" data-k="g${g.id}"><span class="qi">${icon('target')}</span><div><b>${g.name}</b>${N.m || `<small>${g.how}</small>`}</div>${g.reward ? `<span class="prize">${coin()}${money(g.reward)}</span>` : ''}</li>` : ''}${trialRow(S)}${qs.filter(z => !z.done).map(z => questRow(S, z)).join('')}</ul><div class="qbar">${qs.length || S.trial ? `<button type="button" class="moreq" data-do="quests" aria-expanded="${!!ui.questsOpen}">${ui.questsOpen ? 'Show one' : `${many(qs.length + (g ? 1 : 0) + (S.trial ? 1 : 0), 'goal')}`}${icon(ui.questsOpen ? 'chevron-up' : 'chevron-down')}</button>` : ''}${eventList(S)}</div>`);
+    const N = nextGoal(S), g = N && N.g, pr = permitRow(S), qs = S.quests.slice().sort((a, b) => b.done - a.done);
+    morph($('#quests'), `${askCard(S)}<ul class="quests${ui.questsOpen ? ' open' : ''}">${qs.filter(z => z.done).map(z => questRow(S, z)).join('')}${permitsReady(S) ? pr : ''}${g ? `<li class="quest goal" data-k="g${g.id}"><span class="qi">${icon('target')}</span><div><b>${g.name}</b>${N.m || `<small>${g.how}</small>`}</div>${g.reward ? `<span class="prize">${coin()}${money(g.reward)}</span>` : ''}</li>` : ''}${permitsReady(S) ? '' : pr}${trialRow(S)}${qs.filter(z => !z.done).map(z => questRow(S, z)).join('')}</ul><div class="qbar">${qs.length || S.trial ? `<button type="button" class="moreq" data-do="quests" aria-expanded="${!!ui.questsOpen}">${ui.questsOpen ? 'Show one' : `${many(qs.length + (g ? 1 : 0) + (S.trial ? 1 : 0) + (pr ? 1 : 0), 'goal')}`}${icon(ui.questsOpen ? 'chevron-up' : 'chevron-down')}</button>` : ''}${eventList(S)}</div>`);
   }
 }
 // Opening or closing the side panel changes how many cards fit in a row. Keep the one you clicked where it is on screen.
@@ -160,8 +160,9 @@ function drawAll() {
   if (ui.page !== 'map') { if (page.dataset.v !== ui.page) { page.dataset.v = ui.page; page.classList.remove('in'); void page.offsetWidth; page.classList.add('in'); } morph(page, pageView[ui.page](S)); } else if (page.dataset.v) { morph(page, ''); page.dataset.v = ''; }
   settle();
   // map
-  const o = GameMap.opt; o.sel = ui.sel ? ui.sel.kind === 'new' ? { city: ui.from } : { [ui.sel.kind]: ui.sel.id } : null; o.preview = null; o.range = null; o.calm = ui.speed === 3; o.event = ui.sel && ui.sel.kind === 'event' ? eventAbout(S, ui.sel.id) : null;
+  const o = GameMap.opt; o.sel = ui.sel ? ui.sel.kind === 'new' ? { city: ui.from } : { [ui.sel.kind]: ui.sel.id } : null; o.preview = null; o.range = null; o.open = S.rights.free ? null : openSet(S); o.calm = ui.speed === 3; o.event = ui.sel && ui.sel.kind === 'event' ? eventAbout(S, ui.sel.id) : null;
   if (ui.sel && ui.sel.kind === 'plan' && ui.plan) { const P = ui.plan, t = P.how === 'fleet' ? (Sim.planeById(S, P.plane) || {}).type : P.type; o.sel = P.add ? { route: P.add } : null; o.preview = { a: P.a, b: P.b }; if (t) o.range = { code: P.a, km: TYPE[t].range }; }
+  if (ui.sel && (ui.sel.kind === 'new' || (ui.sel.kind === 'city' && S.hubs[ui.sel.id])) && Permits.reach(S) < Infinity) o.range = { code: ui.sel.kind === 'new' ? ui.from : ui.sel.id, km: Permits.reach(S) };      // how far the licence goes
   // After choosing a hub in a city's panel, draw the route it would make
   if (ui.sel && ui.sel.kind === 'city' && ui.fromFor === ui.sel.id && S.hubs[ui.from] && ui.from !== ui.sel.id && !Sim.findRoute(S, ui.from, ui.sel.id)) o.preview = { a: ui.from, b: ui.sel.id };
   if (S.over && !ui.told) { ui.told = true; ui.speed = 0; dialog(`<h2>${esc(S.name)} has closed</h2><p>The money ran out at level ${S.lvl}. You carried ${num(S.stats.pax)} passengers on ${num(S.stats.flights)} flights and reached ${many(S.stats.visited.length, 'city', 'cities')}.</p><div class="row end">${btn('Start a new airline', 'fresh2', {}, { cls: 'main' })}</div>`); }
@@ -203,7 +204,7 @@ GameMap.on.hover = (t, x, y) => {
   const S = ui.S, r = $('#map').getBoundingClientRect(); let h = '';
   if (t.city) {
     const A = AP[t.city]; h = `<b>${esc(A.city)}</b> ${t.city}<br>${esc(A.country)}`;
-    if (S) { const hub = S.hubs[t.city], from = hub ? null : ui.from && S.hubs[ui.from] ? ui.from : S.home, e = S.events.find(q => q.city === t.city), old = from && Sim.findRoute(S, from, t.city); h += hub ? '<br>Your hub' : `<br>${km(Sim.dist(from, t.city))} from ${esc(city(from))}, ${num(Sim.market(from, t.city).total)} travellers a week`; if (old) h += `<br>You fly here ${Sim.X(S).freq.get(old.id)} times a week`; if (e) h += `<br>${e.label}${e.cargo ? `: cargo pays ${Math.round((e.cargo - 1) * 100)}% more` : ''}`; for (const q of cityWorld(S, t.city)) h += `<br>${esc(q.label)}`; if (!hub && !old) { const v = Sim.pays(S, from, t.city), say = (n, q) => q === undefined ? '' : `<br>${n} ${money(q, true)} a week`; h += v.pax === undefined && v.cargo === undefined ? '<br>Too far for any aircraft from there' : say('Passengers', v.pax) + say('Cargo', v.cargo); } }
+    if (S) { const hub = S.hubs[t.city], from = hub ? null : ui.from && S.hubs[ui.from] ? ui.from : S.home, e = S.events.find(q => q.city === t.city), old = from && Sim.findRoute(S, from, t.city); h += hub ? '<br>Your hub' : `<br>${km(Sim.dist(from, t.city))} from ${esc(city(from))}, ${num(Sim.market(from, t.city).total)} travellers a week`; if (old) h += `<br>You fly here ${Sim.X(S).freq.get(old.id)} times a week`; if (!hub && !old && barredFrom(S, from, t.city)) h += `<br><b>${esc(lockLine(S, from, t.city))}</b>`; if (e) h += `<br>${e.label}${e.cargo ? `: cargo pays ${Math.round((e.cargo - 1) * 100)}% more` : ''}`; for (const q of cityWorld(S, t.city)) h += `<br>${esc(q.label)}`; if (!hub && !old && !barredFrom(S, from, t.city)) { const v = Sim.pays(S, from, t.city), say = (n, q) => q === undefined ? '' : `<br>${n} ${money(q, true)} a week`; h += v.pax === undefined && v.cargo === undefined ? '<br>Too far for any aircraft from there' : say('Passengers', v.pax) + say('Cargo', v.cargo); } }
     else h += `<br>${num(A.pax, 1)} million passengers a year`;
   } else if (t.event) { const e = eventAbout(S, t.event); if (e) h = `<b>${esc(e.label)}</b><br>${daysLeft(S, e.until)}`; }
   else if (t.plane) { const p = Sim.planeById(S, t.plane), w = p && Sim.where(S, p); if (p) h = `<b>${p.reg}</b> ${esc(TYPE[p.type].name)}${w.a ? `<br>${esc(city(w.a))} to ${esc(city(w.b))}<br>${hrs(Math.max(0, w.arr - S.t))} to go` : ''}`; }

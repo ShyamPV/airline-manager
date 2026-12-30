@@ -1,5 +1,5 @@
 // The medals. Each one counts something: at() is where you are, need is where you have to get.
-// tier 1 bronze, 2 silver, 3 gold, 4 diamond. reward is cash from investors. Safe to edit; keep the ids of medals people already have.
+// tier 1 bronze, 2 silver, 3 gold, 4 diamond. reward is cash from investors. when: leaves a medal out of games where it can't be won. Safe to edit; keep the ids of medals people already have.
 (function (root) {
   const last = S => S.hist[S.hist.length - 1];
   const profit = (S, Sim) => S.hist.length ? Sim.profitOf(last(S)) : 0;
@@ -8,6 +8,7 @@
   const regions = (S, Sim) => new Set(ends(S).map(c => Sim.AP[c].region)).size;
   const lands = (S, Sim) => new Set(S.stats.visited.map(c => Sim.AP[c].iso)).size;
   const place = (S, Sim) => S.hist.length ? Sim.league(S).findIndex(a => a.you) + 1 : 99;
+  const rights = S => S.rights.open.length, earned = S => !S.rights.free;      // a sandbox airline has every permit from the start, so there is nothing to win
   const busy = S => S.planes.filter(p => p.rot.length);
   const decks = (S, Sim) => busy(S).filter(p => Sim.mainDeck(Sim.TYPE[p.type], p.cfg)).length;
   const graded = (S, Sim, g) => S.routes.filter(r => Sim.grade(S, r) === g).length;
@@ -25,7 +26,9 @@
     { g: 'start', id: 'three', tier: 2, name: 'Fly three routes', how: 'Use the spare hours of an aircraft you already have.', at: S => S.routes.filter(r => r.last && r.last.flights).length, need: 3, reward: 5e5 },
     { g: 'start', id: 'jet', tier: 2, name: 'Fly a jet', how: 'Any regional jet, narrow-body or larger.', at: (S, Sim) => busy(S).filter(p => Sim.TYPE[p.type].cat !== 'prop').length, need: 1, reward: 5e5 },
     { g: 'start', id: 'freight', tier: 2, name: 'Put freight first', how: 'Fly a freighter, or take the seats out of a passenger jet.', at: decks, need: 1, reward: M },
-    { g: 'start', id: 'region', tier: 2, name: 'Reach a second region', how: 'Open a route to another part of the world.', at: regions, need: 2, reward: M },
+    { g: 'start', id: 'lic2', tier: 2, name: 'Get a Regional licence', how: 'Permits shows what the inspectors want to see.', at: S => S.rights.lic, need: 2, reward: M, when: earned },
+    { g: 'start', id: 'abroad', tier: 2, name: 'Fly abroad', how: 'Buy traffic rights for another country in Permits, then open a route to it.', at: (S, Sim) => ends(S).some(c => Sim.AP[c].iso !== Sim.AP[S.home].iso) ? 1 : 0, need: 1, reward: M },
+    { g: 'start', id: 'region', tier: 2, name: 'Reach a second region', how: 'Permits shows what each part of the world asks for.', at: regions, need: 2, reward: M },
 
     { g: 'people', id: 'mil', tier: 2, name: 'Carry a million passengers', how: 'Keep growing.', at: S => S.stats.pax, need: M, reward: 1e7 },
     { g: 'people', id: 'pax10', tier: 2, name: 'Carry 10 million passengers', how: 'That’s everyone in Portugal.', at: S => S.stats.pax, need: 10 * M, reward: 1e7 },
@@ -53,6 +56,12 @@
     { g: 'map', id: 'hub5', tier: 3, name: 'Run five hubs', how: 'Each one opens up a new part of the world.', at: S => Object.keys(S.hubs).length, need: 5, reward: 2e7 },
     { g: 'map', id: 'hub12', tier: 4, name: 'Run twelve hubs', how: 'Each hub costs more than the one before.', at: S => Object.keys(S.hubs).length, need: 12, reward: 1e8 },
     { g: 'map', id: 'empire', tier: 4, name: 'The sun never sets', how: 'Have hubs in six regions of the world.', at: (S, Sim) => new Set(Object.keys(S.hubs).map(c => Sim.AP[c].region)).size, need: 6, reward: 5e7 },
+    { g: 'map', id: 'lic4', tier: 3, name: 'Get a Long-haul licence', how: 'It covers flights up to 11,500 km.', at: S => S.rights.lic, need: 4, reward: 1e7, when: earned },
+    { g: 'map', id: 'lic5', tier: 4, name: 'No limits', how: 'Get the Ultra-long-haul licence and fly any distance.', at: S => S.rights.lic, need: 5, reward: 5e7, when: earned },
+    { g: 'map', id: 'rights10', tier: 2, name: 'Rights to ten countries', how: 'Countries sell traffic rights once their region is open.', at: rights, need: 10, reward: 3e6, when: earned },
+    { g: 'map', id: 'rights50', tier: 3, name: 'Rights to 50 countries', how: 'Government affairs at headquarters brings the price down.', at: rights, need: 50, reward: 2e7, when: earned },
+    { g: 'map', id: 'rights120', tier: 4, name: 'Rights to 120 countries', how: 'Every country you add makes the next one a little dearer.', at: rights, need: 120, reward: 1e8, when: earned },
+    { g: 'map', id: 'rightsall', tier: 4, name: 'Welcome everywhere', how: 'Hold traffic rights for every country on Earth.', at: rights, need: 0, all: Sim => Object.keys(Sim.permits.LAND).length, reward: 0, when: earned },
     { g: 'map', id: 'cities15', tier: 1, name: 'Serve 15 cities', how: 'Welcome bonuses on the map help pay for new routes.', at: cities, need: 15, reward: 2e6 },
     { g: 'map', id: 'cities50', tier: 3, name: 'Serve 50 cities', how: 'Smaller cities need smaller aircraft.', at: cities, need: 50, reward: 2e7 },
     { g: 'map', id: 'cities150', tier: 3, name: 'Serve 150 cities', how: 'Smaller cities need smaller aircraft.', at: cities, need: 150, reward: 3e7 },

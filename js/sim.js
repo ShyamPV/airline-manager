@@ -1,10 +1,10 @@
 // The airline economy. No page code in here, so tests can run it in Node.
 // The clock is in game hours since Monday 4 January 2027.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./airports.js'), require('./aircraft.js'), require('./content.js'), require('./live.js'));
-  else root.Sim = factory(root.AIRPORTS, root.FLEET, root.CONTENT, root.LIVE);
-})(this, function (RAW, FLEET, CONTENT, LIVE) {
-  let live;                             // world events, decisions and challenges, from live.js
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./airports.js'), require('./aircraft.js'), require('./content.js'), require('./live.js'), require('./permits.js'));
+  else root.Sim = factory(root.AIRPORTS, root.FLEET, root.CONTENT, root.LIVE, root.PERMITS);
+})(this, function (RAW, FLEET, CONTENT, LIVE, PERMITS) {
+  let live, permits;                    // world events, decisions and challenges, from live.js; licences and traffic rights, from permits.js
 
   const WEEK = 168, EPOCH = Date.UTC(2027, 0, 4);
   const PLANE_HOURS = 140;              // flying + turnaround hours a week; the rest is cleaning, checks and curfews
@@ -423,7 +423,7 @@
     easy: { id: 'easy', name: 'Backed', cash: 45e6, credit: 2.5, rival: 0.6, text: 'Wealthy investors and gentle rivals.' },
     normal: { id: 'normal', name: 'Start-up', cash: 14e6, credit: 1, rival: 1, text: 'Enough for a few leases and one good idea.' },
     hard: { id: 'hard', name: 'Shoestring', cash: 5e6, credit: 0.5, rival: 1.4, text: 'Aggressive rivals. Every seat counts.' },
-    free: { id: 'free', name: 'Sandbox', cash: 5e9, credit: 100, rival: 0.7, text: 'Build whatever you like.' },
+    free: { id: 'free', name: 'Sandbox', cash: 5e9, credit: 100, rival: 0.7, text: 'Every country is open. Build whatever you like.' },
   };
   function newGame({ name, code, livery, home, diff = 'normal', seed }) {
     const S = {
@@ -438,7 +438,7 @@
       econ: { mult: 1, id: 'steady', until: 24 * 120 }, frt: freshFreight(0), mkt: [],
       events: [], invites: [], news: [], rivals: [], done: [],
       wk: blank(), hist: [], broke: 0, over: false,
-      stats: { pax: 0, tonnes: 0, flights: 0, earned: 0, longest: 0, visited: [home], ...live.freshStats() },
+      stats: { pax: 0, tonnes: 0, flights: 0, earned: 0, longest: 0, visited: [home], ...live.freshStats() }, rights: permits.fresh(home, diff),
       ...freshGame(), ...live.fresh(0),
     };
     // Your home country starts out knowing you a little.
@@ -463,6 +463,7 @@
     if (a === b) return no('Pick a different destination.');
     if (findRoute(S, a, b)) return no('You already fly this route.');
     if (dist(a, b) < 80) return no('These airports are too close together.');
+    const q = permits.steps(S, a, b)[0]; if (q) return no(permits.say(S, q));
     if (S.cash < routeCost(S, a, b)) return no('Not enough cash for the launch costs.');
     return ok();
   }
@@ -628,7 +629,7 @@
   }
 
   function openHub(S, c) {
-    if (isHub(S, c)) return no('Already a hub.');
+    if (isHub(S, c)) return no('Already a hub.'); if (!permits.has(S, c)) return no(`You need traffic rights for ${permits.the(AP[c].iso)} first.`);
     const cost = hubCost(S, c); if (S.cash < cost) return no('Not enough cash.');
     invest(S, cost); S.sunk += cost;
     S.hubs[c] = { gates: 1, lounge: 0, hangar: 0, cargo: 0 }; S.aware[c] = Math.max(S.aware[c] || 0, 0.3);
@@ -817,7 +818,7 @@
     r.wk.rev += rev; r.wk.cost += cost; p.wk.rev += rev; p.wk.cost += cost; p.total += rev - cost;
     S.stats.pax += pax; S.stats.tonnes += n.c; S.stats.flights++; S.stats.earned += rev;
     if (L.d > S.stats.longest) S.stats.longest = L.d;
-    addXp(S, Math.sqrt(pax) * 0.4 + Math.sqrt(n.c) * 0.5);
+    addXp(S, (Math.sqrt(pax) * 0.4 + Math.sqrt(n.c) * 0.5) * Math.min(1, 0.2 + L.d / 2700));      // short hops teach you less
     if (!S.flown.includes(p.type)) { S.flown.push(p.type); addXp(S, 80); if (api.onFlown) api.onFlown(t); }
     for (const z of S.quests) if (!z.done) questFlight(S, z, L, p, pax, n.c, seats, late);
     live.flight(S, L, p, pax, n.c);
@@ -867,7 +868,7 @@
     // Fuel wanders around a slow-moving base
     S.fuel.base = clamp(S.fuel.base + (rnd(S) - 0.5) * 0.012, 0.55, 1.15);
     S.fuel.price = clamp(S.fuel.price + (S.fuel.base - S.fuel.price) * 0.03 + (rnd(S) - 0.5) * 0.026, 0.4, 1.7);
-    events(S); live.daily(S);
+    events(S); live.daily(S); permits.daily(S);
     if (d % 7 === 0) weekly(S);
     goals(S); contracts(S);
     // Running out of money
@@ -933,13 +934,13 @@
     // Cargo rushes, in cities you serve or could reach
     const rushes = S.events.filter(e => e.cargo).length;
     if (S.routes.length && rushes < 3 && rnd(S) < (rushes ? 0.02 : 0.045)) {
-      const h = pick(S, Object.keys(S.hubs)), E = pick(S, CONTENT.CARGO_EVENTS), near = AIRPORTS.filter(a => a.code !== h && a.cargo >= Math.max(1, E.min) && dist(h, a.code) > 300 && dist(h, a.code) < 3500 + S.routes.length * 400 && !S.events.some(e => e.city === a.code));
+      const h = pick(S, Object.keys(S.hubs)), E = pick(S, CONTENT.CARGO_EVENTS), near = AIRPORTS.filter(a => a.code !== h && permits.may(S, h, a.code) && a.cargo >= Math.max(1, E.min) && dist(h, a.code) > 300 && dist(h, a.code) < 3500 + S.routes.length * 400 && !S.events.some(e => e.city === a.code));
       const c = near.length && (rnd(S) < 0.4 && pick(S, near.filter(a => mine.includes(a.code)).concat(null)) || pick(S, near));
       if (c) { S.events.push({ city: c.code, id: E.id, label: E.label, mult: 0, cargo: E.cargo, closed: false, until: S.t + Math.round(range(S, E.days[0], E.days[1])) * 24, end: E.end.replace('{c}', c.city) }); dirty(S); news(S, 'cargo', E.text.replace('{c}', c.city), { city: c.code }); }
     }
     if (S.routes.length > 1 && S.invites.length < 3 && rnd(S) < 0.035) {
       const hubs = Object.keys(S.hubs), h = pick(S, hubs);
-      const c = pick(S, AIRPORTS.filter(a => a.pax >= 1 && !S.hubs[a.code] && !mine.includes(a.code) && dist(h, a.code) > 300 && dist(h, a.code) < 2500 + S.routes.length * 700 && !S.invites.some(i => i.city === a.code)));
+      const c = pick(S, AIRPORTS.filter(a => a.pax >= 1 && !S.hubs[a.code] && permits.may(S, h, a.code) && !mine.includes(a.code) && dist(h, a.code) > 300 && dist(h, a.code) < 2500 + S.routes.length * 700 && !S.invites.some(i => i.city === a.code)));
       if (c) { const bonus = Math.round((1.5e5 + market(h, c.code).total * 260 + dist(h, c.code) * 60) / 1e4) * 1e4; S.invites.push({ city: c.code, hub: h, bonus, until: S.t + 40 * 24 }); news(S, 'info', `${c.city} airport offers a bonus if you start flying there within 40 days.`, { city: c.code }); }
     }
     if (S.policy.pay < 95 && S.planes.length > 3 && rnd(S) < (95 - S.policy.pay) * 0.0012) {
@@ -947,17 +948,18 @@
     }
   }
   const MEDAL_XP = [0, 100, 200, 450, 1200];
+  const medals = S => CONTENT.GOALS.filter(g => !g.when || g.when(S));      // the ones this airline can win
   const reached = (S, g) => g.at(S, api);
   // How far along a medal is, from 0 to 1
   const progress = (S, g) => S.done.includes(g.id) ? 1 : clamp(reached(S, g) / g.need, 0, 1);
   // What to aim for: the first steps in order, then whatever is closest to done
   function nextGoals(S, n = 1) {
-    const left = CONTENT.GOALS.filter(g => !S.done.includes(g.id)), first = left.filter(g => g.g === 'start');
+    const left = medals(S).filter(g => !S.done.includes(g.id)), first = left.filter(g => g.g === 'start');
     return first.concat(left.filter(g => g.g !== 'start').map(g => [progress(S, g) - g.tier * 0.04, g]).sort((a, b) => b[0] - a[0]).map(o => o[1])).slice(0, n);
   }
   function goals(S) {
     if (!S.stats.flights && S.done.length > 1) return;
-    for (const g of CONTENT.GOALS) if (!S.done.includes(g.id) && reached(S, g) >= g.need) {
+    for (const g of medals(S)) if (!S.done.includes(g.id) && reached(S, g) >= g.need) {
       S.done.push(g.id); prize(S, g.reward); addXp(S, MEDAL_XP[g.tier]);
       news(S, 'goal', `Goal reached: ${g.name}.${g.reward ? ` Investors add $${(g.reward / 1e6).toLocaleString('en')}M.` : ''}`);
       if (api.onGoal) api.onGoal(g);
@@ -1011,7 +1013,7 @@
     const add = (kind, weeks, k, o) => { if (!have.has(kind)) list.push({ kind, have: 0, done: false, until: S.t + weeks * WEEK, cash: pay(k), ...o }); };
     if (fly.length) { const r = pick(S, fly), f = perfOf(S, r.id), n = round2(2 * (f.cap.y * f.lf.y + f.cap.j * f.lf.j + f.cap.f * f.lf.f) * 3 * 0.9); if (n > 50) add('city', 4, 1, { city: r.b, need: n, text: `Fly ${n.toLocaleString('en')} people on the ${AP[r.b].city} route` }); }
     const mine = new Set(S.routes.flatMap(r => [r.a, r.b])), hub = pick(S, Object.keys(S.hubs));
-    const c = pick(S, AIRPORTS.filter(a => !S.hubs[a.code] && !mine.has(a.code) && !S.stats.visited.includes(a.code) && dist(hub, a.code) > 300 && dist(hub, a.code) < 3000 + S.routes.length * 600 && market(hub, a.code).total > 250));
+    const c = pick(S, AIRPORTS.filter(a => !S.hubs[a.code] && permits.may(S, hub, a.code) && !mine.has(a.code) && !S.stats.visited.includes(a.code) && dist(hub, a.code) > 300 && dist(hub, a.code) < 3000 + S.routes.length * 600 && market(hub, a.code).total > 250));
     if (c) add('open', 6, 1.5, { city: c.code, need: 1, text: `Start flying to ${c.city}` });
     if (h) {
       const goal = round2(Math.max(2.5e5, S.best * 1.15)); add('profit', 5, 1.4, { need: goal, text: `Make $${goal >= 1e6 ? +(goal / 1e6).toFixed(2) + 'M' : Math.round(goal / 1e3) + 'K'} profit in one week` });
@@ -1023,7 +1025,7 @@
       const far = sum(S.routes.filter(r => r.last && dist(r.a, r.b) >= 5000), r => r.last.flights), u = round2(Math.max(20, far * 3.4)); if (far > 3) add('far', 4, 1.2, { need: u, text: `Make ${u.toLocaleString('en')} flights of 5,000 km or more` });
     }
     // A cargo job for one city, sized to what one leased freighter could carry in about three weeks
-    const rush = S.events.filter(e => e.cargo && e.until > S.t + 15 * 24).map(e => AP[e.city]), site = pick(S, rush.length ? rush : AIRPORTS.filter(a => a.cargo >= 3 && a.code !== hub && dist(hub, a.code) > 300 && dist(hub, a.code) < 4000));
+    const rush = S.events.filter(e => e.cargo && e.until > S.t + 15 * 24 && permits.may(S, hub, e.city)).map(e => AP[e.city]), site = pick(S, rush.length ? rush : AIRPORTS.filter(a => a.cargo >= 3 && a.code !== hub && permits.may(S, hub, a.code) && dist(hub, a.code) > 300 && dist(hub, a.code) < 4000));
     const job = site && site.code !== hub && adviseTypes(S, hub, site.code, null, Math.max(2e6, S.cash), 'cargo')[0];
     if (job && job.full > 0) { const n = round2(Math.max(20, 6 * job.f.cap.c * job.f.lf.c * 0.8)); add('haul', 6, rush.length ? 1.7 : 1.4, { city: site.code, need: n, text: `Fly ${n.toLocaleString('en')} tonnes in or out of ${site.city}` }); }
     const cats = ['prop', 'rj', 'nb', 'wb', 'f'].filter(k => !S.planes.some(p => TYPE[p.type].cat === k)); if (cats.length && S.planes.length > 1) { const k = cats[S.planes.length < 6 ? 0 : Math.floor(rnd(S) * cats.length)]; add('cat', 8, 1.6, { cat: k, need: 1, text: `Put a ${{ prop: 'turboprop', rj: 'regional jet', nb: 'narrow-body', wb: 'wide-body', f: 'freighter' }[k]} to work` }); }
@@ -1077,7 +1079,7 @@
     let goals = [to];
     if (!to) {
       const worth = a => (market(hub, a.code).total * refFare.y(dist(hub, a.code)) + market(hub, a.code).c * rateFor(S, hub, a.code, 'c') * 1.6) / (1 + sum(rivalsOn(S, hub, a.code), o => o.q.freq) / 40);
-      const all = AIRPORTS.filter(a => a.code !== hub && dist(hub, a.code) > 200 && !findRoute(S, hub, a.code)).map(a => ({ c: a.code, d: dist(hub, a.code), s: worth(a) })).sort((p, q) => q.s - p.s), edge = [200, 1000, 2200, 4500, 7500, 11000, 21000];
+      const all = AIRPORTS.filter(a => a.code !== hub && dist(hub, a.code) > 200 && permits.may(S, hub, a.code) && !findRoute(S, hub, a.code)).map(a => ({ c: a.code, d: dist(hub, a.code), s: worth(a) })).sort((p, q) => q.s - p.s), edge = [200, 1000, 2200, 4500, 7500, 11000, 21000];
       goals = edge.slice(1).flatMap((hi, i) => { const band = all.filter(o => o.d <= hi && o.d > edge[i]); return band.filter((o, j) => j < 6 || (j < 60 && j % 15 === 0)); }).map(o => o.c);
       goals.push(...S.routes.filter(r => r.a === hub && planesOn(S, r.id).length && perfOf(S, r.id).lf[perfOf(S, r.id).cap.y ? 'y' : 'c'] > 0.85).slice(0, 10).map(r => r.b));
     }
@@ -1093,7 +1095,7 @@
   QUICK.both = QUICK.pax.concat(QUICK.cargo);
   function adviseRoutes(S, hub, n = 8, budget, carry) {
     const quick = carry === 'pax' ? QUICK.pax : QUICK.both, px = carry === 'cargo' ? 0 : paxIndex(S), cx = carry === 'pax' ? 0 : 1.6;
-    const cand = AIRPORTS.filter(a => a.code !== hub && dist(hub, a.code) > 200 && !findRoute(S, hub, a.code))
+    const cand = AIRPORTS.filter(a => a.code !== hub && dist(hub, a.code) > 200 && permits.may(S, hub, a.code) && !findRoute(S, hub, a.code))
       .map(a => ({ a, s: (market(hub, a.code).total * refFare.y(dist(hub, a.code)) * px * eventMult(S, hub, a.code) + market(hub, a.code).c * rateFor(S, hub, a.code, 'c') * cx) / (1 + sum(rivalsOn(S, hub, a.code), o => o.q.freq) / 40) })).sort((p, q) => q.s - p.s).slice(0, 34);
     return cand.map(({ a }) => { const b = adviseTypes(S, hub, a.code, quick, budget === undefined ? undefined : budget - routeCost(S, hub, a.code), carry)[0]; return b && { code: a.code, d: dist(hub, a.code), best: b }; }).filter(o => o && o.best.full > 0).sort((p, q) => q.best.full / (q.best.lease.deposit + 1e6) - p.best.full / (p.best.lease.deposit + 1e6)).slice(0, n);
   }
@@ -1135,6 +1137,11 @@
     return [...S.rivals.filter(v => !v.dead), you].sort((a, b) => b.pax - a.pax);
   }
 
+  // Medals added to the game later, handed out quietly to airlines that already deserve them
+  function medalsDue(S) {
+    const had = S.done.length; for (const g of medals(S)) if (!S.done.includes(g.id) && reached(S, g) >= g.need) { S.done.push(g.id); prize(S, g.reward); addXp(S, MEDAL_XP[g.tier]); }
+    if (S.done.length > had) news(S, 'goal', `${S.done.length - had} new ${S.done.length - had === 1 ? 'medal matches' : 'medals match'} what you’ve already done. See them in Awards.`);
+  }
   // Saves are plain JSON.
   const save = S => JSON.stringify(S);
   function load(text) {
@@ -1148,12 +1155,14 @@
       S.xp = S.stats.flights * 5 + S.stats.visited.length * 50 + S.done.length * 120; while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; S.perkPts++; }
     }
     if (!S.frt) { S.frt = freshFreight(S.t); S.mkt = []; }
-    // Saves from before world events, decisions and challenges. Medals already deserved are handed out quietly.
+    // Saves from before world events, decisions and challenges. The medals they deserve come last, below.
+    const older = !S.world || !S.rights;
     if (!S.world) {
       Object.assign(S, live.fresh(Math.floor(S.t / 24) * 24)); S.stats = { ...live.freshStats(), ...S.stats };
-      const had = S.done.length; for (const g of CONTENT.GOALS) if (!S.done.includes(g.id) && reached(S, g) >= g.need) { S.done.push(g.id); prize(S, g.reward); addXp(S, MEDAL_XP[g.tier]); }
-      if (S.done.length > had) news(S, 'goal', `${S.done.length - had} new medals match what you’ve already done. See them in Awards.`);
     }
+    // Saves from before licences and traffic rights
+    if (!S.rights) permits.upgrade(S);
+    if (older) medalsDue(S);
     return S;
   }
 
@@ -1167,12 +1176,13 @@
     debt, netWorth, airlineValue, creditScore, creditLimit, loanRate, loanRoom, overdraft, lastProfits, overheadWeekly, adBudget,
     whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, refitCost, refit, checkCost, checkDays, sendCheck,
     openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, closed, news, goals,
-    PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, nextGoals, MEDAL_XP,
+    PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, medals, nextGoals, MEDAL_XP,
     question: S => live.question(S), answer: (S, i) => live.answer(S, i), trialOffer: S => live.trialOffer(S), startTrial: (S, id) => live.startTrial(S, id), endTrial: S => live.endTrial(S),
-    onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null, onWorld: null, onRival: null, onAsk: null, onStar: null, onTrial: null,
+    onLicence: null, onRegion: null, onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null, onWorld: null, onRival: null, onAsk: null, onStar: null, onTrial: null,
   };
   live = api.live = LIVE({ api, AP, AIRPORTS, TYPE, TYPES: FLEET.AIRCRAFT, PROJECT, GATES, ok, no, rnd, pick, range, clamp, sum, total, profitOf, dist, date, year, value, dirty, news, earn, invest, prize, addXp, questXp, perk, round2,
     findRoute, rivalsOn, perfOf, planeById, departures, awareAt, facilityCost, startWork, addPlane, defaultCfg, lastProfits, league, scoreRivals, fillRival });
+  permits = api.permits = PERMITS({ api, live, AP, AIRPORTS, ok, no, news, dirty, sum, dist, market, invest, addXp, planeAge, creditScore, airlineValue });
   for (const g of CONTENT.GOALS) if (g.all) g.need = g.all(api);
   return api;
 });

@@ -30,6 +30,7 @@
     { id: 'loyalty', name: 'Frequent flyer programme', text: 'Points, status and a very small plastic card.', gain: '+15% connecting passengers, +6% premium demand per stage', days: 35, cost: [3e6, 12e6, 45e6] },
     { id: 'ops', name: 'Operations centre', text: 'One room that sees every delay coming.', gain: 'Punctuality +2.5 points per stage', days: 30, cost: [3e6, 11e6, 32e6] },
     { id: 'met', name: 'Weather desk', text: 'Your own forecasters plan a way round trouble.', gain: 'Flights lost to storms, strikes and other events −15% per stage', days: 40, cost: [6e6, 45e6, 300e6] },
+    { id: 'gov', name: 'Government affairs', text: 'People who know which door to knock on.', gain: 'Traffic rights cost 8% less and licences are approved 20% sooner per stage', days: 35, cost: [5e6, 50e6, 400e6] },
     { id: 'acad', name: 'Flight academy', text: 'Train your own pilots and look after them.', gain: 'Crew costs −3% per stage, and strikes over pay are less likely', days: 55, cost: [12e6, 90e6, 600e6] },
     { id: 'saf', name: 'Clean fuel plant', text: 'Turn waste into jet fuel, by the tonne.', gain: 'Fuel costs −4% per stage', days: 80, cost: [120e6, 700e6, 3e9] },
     { id: 'icon', name: 'Flagship terminal', text: 'A building so good that people fly just to see it.', gain: 'Demand on all your routes +2% per stage', days: 100, cost: [250e6, 1.5e9, 6e9] },

@@ -2,7 +2,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const Sim = require('../js/sim.js');
 const LIV = { p: '#0b5563', a: '#ff9a3d', body: 'sweep', tail: 'solid' };
-const fresh = (o = {}) => Sim.newGame({ name: 'Test Air', code: 'TA', livery: LIV, home: 'AKL', diff: 'normal', seed: 7, ...o });
+// With every permit, so these tests can fly anywhere. The permits have tests of their own in permits.test.cjs.
+const fresh = (o = {}) => { const S = Sim.newGame({ name: 'Test Air', code: 'TA', livery: LIV, home: 'AKL', diff: 'normal', seed: 7, ...o }); S.rights = Sim.permits.everything(); return S; };
 const start = (S, to, type, n = 99) => { const r = Sim.openRoute(S, S.home, to); assert.ok(r.ok, r.why); const a = Sim.acquire(S, { type, cfg: Sim.defaultCfg(Sim.TYPE[type]), how: 'lease', base: S.home, n: 1 }); assert.ok(a.ok, a.why); const g = Sim.assign(S, a.planes[0].id, r.route.id, n); assert.ok(g.ok, g.why); return { r: r.route, p: a.planes[0] }; };
 
 test('airports and aircraft are complete and sane', () => {

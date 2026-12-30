@@ -33,7 +33,7 @@ const full = t => t.full;
 const cabin = c => c.box ? 'Seats out, all cargo' : [c.f && `${c.f} first`, c.j && `${c.j} business`, c.y && `${c.y} economy`].filter(Boolean).join(', ') || 'Freight only';
 
 // ---------- small components ----------
-const btn = (label, doIt, data = {}, o = {}) => `<button type="button" class="btn ${o.cls || ''}" data-do="${doIt}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}${o.off ? ' disabled' : ''}${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}>${o.icon ? icon(o.icon) : ''}${label ? `<span>${label}</span>` : ''}${o.note ? `<small>${o.note}</small>` : ''}</button>`;
+const btn = (label, doIt, data = {}, o = {}) => `<button type="button" class="btn ${o.cls || ''}" data-do="${doIt}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}${o.off ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}>${o.icon ? icon(o.icon) : ''}${label ? `<span>${label}</span>` : ''}${o.note ? `<small>${o.note}</small>` : ''}</button>`;
 const meter = (v, o = {}) => `<span class="meter ${o.cls || ''}" ${o.tip ? `data-tip="${esc(o.tip)}"` : ''}><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></span>`;
 const facts = rows => `<dl class="facts">${rows.filter(Boolean).map(([k, v, tip]) => `<div${tip ? ` data-tip="${esc(tip)}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const seg = (name, list, cur) => `<div class="seg" role="group">${list.map(([v, label, off]) => `<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === cur}"${off ? ' disabled' : ''}>${label}</button>`).join('')}</div>`;

@@ -33,6 +33,7 @@ test('every decision has a choice you can afford, and each choice does something
   const kinds = new Set();
   for (const kind of Object.keys(L.ASKS)) for (let i = 0; i < 3; i++) {
     const S = co({ seed: 20 + i }); S.projNow = { id: 'eco', from: S.t, until: S.t + 40 * 24 }; S.rivals[0].routes.push({ a: 'HKG', b: 'TPE', seats: 180, freq: 20, fare: 1, lf: 0.8 }, { a: 'HKG', b: 'SIN', seats: 180, freq: 20, fare: 1, lf: 0.8 }); fly(S, 'MNL', 'a20n'); Sim.step(S, 24 * 21); quiet(S); S.t = Math.max(S.t, 24 * 7 * 12); S.projNow = { id: 'eco', from: S.t, until: S.t + 40 * 24 };
+    if (kind === 'treaty') S.rights = { lic: 4, base: 1500, apply: null, regions: ['EA', 'SE', 'EU', 'OC'], open: ['HK', 'TW', 'SG', 'JP', 'GB', 'TH', 'AU', 'CN', 'PH'], bought: 5, told: {} };
     const d = L.ASKS[kind].can(S); if (!d) continue; kinds.add(kind); S.ask = { id: 1, kind, d, until: S.t + 168 }; const q = Sim.question(S); if (i >= q.opts.length) continue;
     assert.ok(q.title && q.text && !/undefined|NaN|null/.test(JSON.stringify(q)), kind + JSON.stringify(q)); const cash = S.cash; S.cash = 0; const poor = Sim.question(S).opts; assert.ok(!poor[poor.length - 1].off, kind + ': the last choice is always open'); S.cash = cash;
     const spent = Sim.total(S.wk.cost), r = Sim.answer(S, i); assert.ok(r.ok && r.text && !/undefined|NaN/.test(r.text), kind + ' ' + JSON.stringify(r)); assert.equal(S.ask, null); assert.equal(S.stats.asks, 1); if (q.opts[i].cost && !/charter/.test(kind)) assert.ok(Math.abs(cash - S.cash - q.opts[i].cost) < 1, kind + ' costs what it says');
@@ -69,5 +70,5 @@ test('two years of play stay healthy, with plenty going on', () => {
   Sim.onWorld = Sim.onAsk = null; assert.ok(kinds.size >= 10, [...kinds].join()); assert.ok(asks > 20 && asks < 50, asks); assert.ok(S.live.merged >= 1);
 });
 test('nothing happens before a new airline has found its feet', () => {
-  for (const seed of [1, 2, 3]) { const S = Sim.newGame({ name: 'N', code: 'N', livery: LIV, home: 'AKL', diff: 'normal', seed }); fly(S, 'SYD', 'a20n'); Sim.step(S, 24 * 16); assert.equal(S.world.length, 0); assert.equal(S.ask, null); }
+  for (const seed of [1, 2, 3]) { const S = Sim.newGame({ name: 'N', code: 'N', livery: LIV, home: 'AKL', diff: 'normal', seed }); fly(S, 'CHC', 'a20n'); Sim.step(S, 24 * 16); assert.equal(S.world.length, 0); assert.equal(S.ask, null); }
 });

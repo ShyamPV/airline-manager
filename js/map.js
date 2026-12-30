@@ -4,7 +4,7 @@
   const LAND = '#a5cf78', COAST = '#eaf3c9', ICE = '#f1f7fb', BORDER = 'rgba(52,92,40,.34)', GRID = 'rgba(255,255,255,.1)', INK = '#0a1628', CASE = 'rgba(6,18,38,.6)';
   let base, top, bctx, tctx, w = 0, h = 0, dpr = 1, S = null, pal = { p: '#0b5563', ink: '#ffffff', line: '#ff9a3d' };
   const view = { mode: 'globe', lon: 10, lat: 25, k: 1 }, inset = { r: 0, b: 0, tr: 0, tb: 0 };
-  let dirty = true, anim = null, spin = null, hover = null, floats = [];
+  let dirty = true, anim = null, spin = null, hover = null, floats = [], bursts = [];
   const opt = { night: true, rivals: false, traffic: true, sel: null, preview: null, range: null, focusPlane: null };
   const on = {};
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -211,7 +211,7 @@
     const c = tctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     for (const o of APS) { const q = project(o.v, o.a.lon, o.my); o.x = q[0]; o.y = q[1]; o.vis = q[2] && (view.mode !== 'globe' || U[0] * o.v[0] + U[1] * o.v[1] + U[2] * o.v[2] > 0.02) && o.x > -40 && o.x < w + 40 && o.y > -30 && o.y < h + 30; }
     hitPlanes.length = 0;
-    if (!S) return airports(c, null, now);
+    if (!S) { if (opt.range && !opt.plain) rangeRing(c, opt.range); return airports(c, null, now); }
     if (opt.night && opt.calm !== true) night();
     c.lineCap = 'round'; c.lineJoin = 'round';
     const x = Sim.X(S), sel = opt.sel || {}, dim = sel.route || sel.plane || opt.preview;
@@ -323,30 +323,32 @@
   const PAY = { pax: '#3987e5', cargo: '#d95926', none: '#8494a6' };
   function airports(c, x, now) {
     // Bigger cities first. Smaller ones start as specks and grow into full dots as you zoom in.
-    const min = ppd < 5 ? 30 : ppd < 8 ? 15 : ppd < 13 ? 6 : ppd < 22 ? 2 : 0, speck = opt.pays ? min / 12 : min / 6, sel = opt.sel || {};
+    const min = ppd < 5 ? 30 : ppd < 8 ? 15 : ppd < 13 ? 6 : ppd < 22 ? 2 : 0, speck = opt.pays ? min / 12 : min / 6, sel = opt.sel || {}, able = opt.open, few = !!able && able.size < 90;
     const list = [];
     for (const o of APS) {
       o.show = false; if (!o.vis) continue;
       const code = o.a.code, hub = S && S.hubs[code], mine = x && x.at[code], picked = sel.city === code || (opt.preview && (opt.preview.a === code || opt.preview.b === code)) || hover === code;
       const news = S && (S.invites.some(i => i.city === code) || S.quests.some(q => q.city === code && !q.done) || S.events.some(e => e.cargo && e.city === code)), struck = opt.event && mine && !opt.event.all && Sim.live.covers(opt.event, code);
       if (opt.plain) continue;
-      o.speck = !hub && !mine && !picked && !news && o.a.pax < min; if (o.speck && o.a.pax < speck) continue;
-      o.show = true; o.pr = (picked ? 1000 : 0) + (hub ? 600 : 0) + (mine ? 200 : 0) + o.a.pax; o.hub = hub; o.mine = mine; o.picked = picked; o.struck = struck; list.push(o);
+      o.shut = !!able && !hub && !mine && !able.has(code); const near = few && !o.shut && ppd > 3.5;      // while there are only a few places to go, show them all
+      o.speck = !hub && !mine && !picked && !news && !near && o.a.pax < min; if (o.speck && o.a.pax < speck) continue;
+      o.near = near; o.show = true; o.pr = (picked ? 1000 : 0) + (hub ? 600 : 0) + (mine ? 200 : 0) + (near ? 150 : 0) + (o.shut ? o.a.pax * 0.2 : o.a.pax); o.hub = hub; o.mine = mine; o.picked = picked; o.struck = struck; list.push(o);
     }
     list.sort((p, q) => p.pr - q.pr);
     // All the specks of one colour in a single pass: there can be hundreds
-    const sets = { rim: new Path2D(), city: new Path2D(), pax: new Path2D(), cargo: new Path2D(), none: new Path2D() };
-    for (const o of list) if (o.speck) { o.bub = null; const pay = opt.pays && opt.pays.get(o.a.code), s = pay ? 2.6 : 1.5; sets.rim.rect(o.x - s - 1, o.y - s - 1, s * 2 + 2, s * 2 + 2); sets[pay || 'city'].rect(o.x - s, o.y - s, s * 2, s * 2); }
-    c.fillStyle = 'rgba(4,16,34,.5)'; c.fill(sets.rim); c.fillStyle = 'rgba(255,255,255,.85)'; c.fill(sets.city); for (const k in PAY) { c.fillStyle = PAY[k]; c.fill(sets[k]); }
+    const sets = { rim: new Path2D(), dim: new Path2D(), city: new Path2D(), pax: new Path2D(), cargo: new Path2D(), none: new Path2D() };
+    for (const o of list) if (o.speck) { o.bub = null; const pay = opt.pays && opt.pays.get(o.a.code), s = pay ? 2.6 : 1.5; sets.rim.rect(o.x - s - 1, o.y - s - 1, s * 2 + 2, s * 2 + 2); sets[o.shut ? 'dim' : pay || 'city'].rect(o.x - s, o.y - s, s * 2, s * 2); }
+    c.fillStyle = 'rgba(4,16,34,.5)'; c.fill(sets.rim); c.fillStyle = 'rgba(214,226,240,.5)'; c.fill(sets.dim); c.fillStyle = 'rgba(255,255,255,.9)'; c.fill(sets.city); for (const k in PAY) { c.fillStyle = PAY[k]; c.fill(sets[k]); }
     for (const o of list) {
       if (o.speck) continue;
       const code = o.a.code, pay = opt.pays && !o.hub && opt.pays.get(code);
       const r = o.hub ? 9.5 : pay ? 5 : o.mine ? 5 : clamp(1.8 + Math.sqrt(o.a.pax) * 0.2, 2.2, 4.2);
       if (o.picked) { const pulse = 4 + Math.sin(now / 260) * 2; c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(o.x, o.y, r + 6 + pulse, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(o.x, o.y, r + 5, 0, TAU); c.stroke(); }
-      c.beginPath(); c.arc(o.x, o.y + 1.5, r + 2.4, 0, TAU); c.fillStyle = 'rgba(4,16,34,.45)'; c.fill();
+      if (o.shut) { c.beginPath(); c.arc(o.x, o.y, r * 0.9 + 0.6, 0, TAU); c.fillStyle = 'rgba(14,32,56,.62)'; c.fill(); c.lineWidth = 1.4; c.strokeStyle = 'rgba(226,236,247,.62)'; c.stroke(); }
+      else { c.beginPath(); c.arc(o.x, o.y + 1.5, r + 2.4, 0, TAU); c.fillStyle = 'rgba(4,16,34,.45)'; c.fill();
       const sq = pay === 'cargo'; c.beginPath(); if (sq) c.rect(o.x - r - 1.5, o.y - r - 1.5, r * 2 + 3, r * 2 + 3); else c.arc(o.x, o.y, r + 2, 0, TAU); c.fillStyle = '#fff'; c.fill();
       if (o.hub) { c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fillStyle = pal.p; c.fill(); c.save(); c.translate(o.x, o.y); c.rotate(-Math.PI / 4); c.scale(14, 14); c.fillStyle = '#fff'; c.fill(JET); c.restore(); }
-      else { c.beginPath(); if (sq) c.rect(o.x - r + 0.5, o.y - r + 0.5, r * 2 - 1, r * 2 - 1); else c.arc(o.x, o.y, r, 0, TAU); c.fillStyle = pay ? PAY[pay] : o.mine ? pal.line : '#40566d'; c.fill(); }
+      else { c.beginPath(); if (sq) c.rect(o.x - r + 0.5, o.y - r + 0.5, r * 2 - 1, r * 2 - 1); else c.arc(o.x, o.y, r, 0, TAU); c.fillStyle = pay ? PAY[pay] : o.mine ? pal.line : '#40566d'; c.fill(); } }
       if (o.struck && !o.picked) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(o.x, o.y, r + 5, 0, TAU); c.stroke(); }
       o.bub = null; if (!S) continue; const shut = (o.mine || o.hub) && S.world && Sim.live.shut(S, code);
       const ev = S.events.find(e => e.city === code), inv = S.invites.find(i => i.city === code), z = S.quests.find(q => q.city === code && !q.done);
@@ -357,16 +359,20 @@
     // Labels: the most important ones first, skipping any that would overlap
     const boxes = list.filter(o => o.bub).map(o => [o.bub[0] - 13, o.y - 48, o.bub[0] + 13, o.y - 12]); c.textAlign = 'left'; c.textBaseline = 'middle'; let n = 0;
     for (let i = list.length - 1; i >= 0; i--) {
-      const o = list[i], strong = o.hub || o.picked; if (o.speck) continue; if (!strong && !o.mine && o.a.pax < min * 1.5 && ppd < 22) continue; if (n > 70) break;
+      const o = list[i], strong = o.hub || o.picked; if (o.speck) continue; if (!strong && !o.mine && !o.near && o.a.pax < min * (o.shut ? 2.5 : 1.5) && ppd < 22) continue; if (n > 70) break;
       c.font = `${strong ? 800 : o.mine ? 700 : 600} ${strong ? 14 : 12}px Archivo, sans-serif`;
       const tw = o.tw && o.tf === c.font ? o.tw : (o.tf = c.font, o.tw = c.measureText(o.a.city).width);
       const r = o.hub ? 15 : 9; let hit = true, bx, by;
       for (const [dx, dy] of [[r, 0], [-r - tw, 0], [-tw / 2, -r - 7], [-tw / 2, r + 8]]) { bx = o.x + dx; by = o.y + dy; if (!boxes.some(b => bx < b[2] && bx + tw > b[0] && by - 7 < b[3] && by + 7 > b[1])) { hit = false; break; } }
       if (hit) { if (!o.picked) continue; bx = o.x + r; by = o.y; }
       boxes.push([bx - 3, by - 8, bx + tw + 3, by + 8]); n++;
-      c.lineWidth = 3.4; c.strokeStyle = 'rgba(6,20,42,.72)'; c.strokeText(o.a.city, bx, by); c.fillStyle = strong || o.mine ? '#fff' : '#e4eef7'; c.fillText(o.a.city, bx, by);
+      c.lineWidth = 3.4; c.strokeStyle = 'rgba(6,20,42,.72)'; c.strokeText(o.a.city, bx, by); c.fillStyle = strong || o.mine ? '#fff' : o.shut ? 'rgba(218,229,242,.72)' : '#e4eef7'; c.fillText(o.a.city, bx, by);
     }
     c.textBaseline = 'alphabetic';
+    // Rings that spread from cities you have just opened
+    bursts = bursts.filter(b => now - b.t0 < 2600);
+    for (const b of bursts) for (const code of b.codes) { const o = byCode[code]; if (!o.vis) continue; for (const lag of [0, 0.28]) { const t = (now - b.t0) / 2600 * 1.28 - lag; if (t <= 0 || t >= 1) continue; const e = 1 - Math.pow(1 - t, 3); c.globalAlpha = 1 - t; c.strokeStyle = '#ffcf4a'; c.lineWidth = 3 * (1 - t) + 0.8; c.beginPath(); c.arc(o.x, o.y, 5 + e * (b.codes.length > 12 ? 13 : 30), 0, TAU); c.stroke(); } }
+    c.globalAlpha = 1;
   }
 
   // ---------- frame ----------
@@ -454,6 +460,7 @@
     setMode(m) { if (view.mode !== m) { const c = unproject(cx, cy); view.mode = m; view.k = 1; if (c) { view.lon = c.lon; view.lat = c.lat; } anim = null; spin = null; dirty = true; } },
     setInset(r, b = 0) { inset.tr = r; inset.tb = b; }, zoom: f => zoomAt(f), redraw() { dirty = true; },
     float(code, s, v) { if (floats.length < 14) floats.push({ c: code, s, v, t0: performance.now() }); },
+    burst(codes) { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) bursts.push({ codes, t0: performance.now() }); },
     screenOf: code => [byCode[code].x, byCode[code].y, byCode[code].vis],
   };
 })(this);

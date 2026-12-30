@@ -5,7 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), Sim = requ
 const phone = process.argv[2] === 'phone', kind = phone ? 'phone' : 'desktop', out = process.argv[3];
 
 const S = Sim.newGame({ name: 'Harbour Air Lines', code: 'HB', livery: { p: '#0b5563', a: '#ff9a3d' }, home: 'HKG', diff: 'easy', seed: 4 });
-S.cash = 9e8; S.hubs.HKG.gates = 5; Sim.dirty(S);
+S.cash = 9e8; S.hubs.HKG.gates = 5; S.rights = Sim.permits.everything(); Sim.dirty(S);
 for (const [c, type] of [['TPE', 'a20n'], ['OKA', 'a20n'], ['HND', 'a339'], ['SIN', 'a20n'], ['BKK', 'a20n'], ['SYD', 'b789'], ['PVG', 'a20n'], ['LHR', 'b789']]) {
   const r = Sim.openRoute(S, 'HKG', c).route, got = Sim.acquire(S, { type, cfg: Sim.defaultCfg(Sim.TYPE[type]), how: 'lease', base: 'HKG' }); Sim.assign(S, got.planes[0].id, r.id, 99); Sim.optimiseFares(S, r.id);
 }
@@ -52,7 +52,7 @@ Sim.step(S, 24 * 3.2);
 
   // medals
   await press('.sh [data-do=tab][data-v=medals]'); await wait(400); check(await p.locator('.medals li').count() === 12 && await p.locator('.medals .meter').count() >= 6, 'medals open on the closest ones, with progress'); await shot('medals');
-  await press('[data-do=medalview][data-v=all]'); await wait(300); check(await p.locator('.medals li').count() === await get(() => CONTENT.GOALS.length) && await p.locator('.medalset').count() === 10, 'every medal is there, in groups'); check(!(await wide()), 'the medals fit ' + await wide()); await press('[data-do=medalview][data-v=got]'); await wait(300); check(await p.locator('.medals li:not(.got)').count() === 0 && await p.locator('.medals .got').count() === await get(() => game.S.done.length), 'and the earned ones have their own view');
+  await press('[data-do=medalview][data-v=all]'); await wait(300); check(await p.locator('.medals li').count() === await get(() => Sim.medals(game.S).length) && await p.locator('.medalset').count() === 10, 'every medal is there, in groups'); check(!(await wide()), 'the medals fit ' + await wide()); await press('[data-do=medalview][data-v=got]'); await wait(300); check(await p.locator('.medals li:not(.got)').count() === 0 && await p.locator('.medals .got').count() === await get(() => game.S.done.length), 'and the earned ones have their own view');
   await press('#nav [data-v=company]'); await wait(400); check(/Weather desk/.test(await p.locator('#page').innerText()) && /Flagship terminal/.test(await p.locator('#page').innerText()) && !(await wide()), 'headquarters offers the new projects ' + await wide()); await shot('hq');
 
   // it survives a reload, and a busy fortnight at full speed
