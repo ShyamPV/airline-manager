@@ -45,6 +45,7 @@ Things that matter:
 
 - **Range and runways.** A big jet can't use a short runway, and a small one can't cross an ocean.
 - **The right size.** A half-empty wide-body loses money on a route where a turboprop does well. In the Showroom, **Ideal for you** shows only aircraft that suit your hub or one of your routes and that you can pay for today. In the Hangar you can filter by owned or leased, passengers or cargo, aircraft type and state. Routes has the same filters, plus hub and city.
+- **Spare hours.** An aircraft has 140 hours a week. Open one that isn't full (the Hangar has a **Spare hours** filter) and it suggests new destinations it can reach and be back from in the time left, with how many trips fit and what they would earn. **More on the map** lights every city that fits.
 - **Hubs.** Passengers change planes at your hubs, so routes help each other.
 - **Awareness and reputation.** People book airlines they know and trust. See HQ for service, pay, maintenance and advertising.
 - **Condition.** Worn aircraft run late and get cancelled. Heavy checks fix that.
@@ -89,6 +90,7 @@ node tests/events.cjs desktop                           events, decisions, chall
 node tests/play.cjs desktop                             plays the game in a browser (also: phone)
 node tests/actions.cjs                                  presses the remaining buttons
 node tests/cargo.cjs desktop                            passengers against cargo, and the map buttons (also: phone)
+node tests/fleet.cjs desktop                            spare hours in the hangar (also: phone)
 node tests/big.cjs <save file>                          frame rate with a large airline
 node tests/bot.cjs AKL 45 normal 1 <save file>          a robot airline, to check the balance
 ```

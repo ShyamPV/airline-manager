@@ -158,3 +158,16 @@ test('the planner tells the truth about older leased aircraft', () => {
     const f = Sim.forecast(S, r, Sim.assignsOf(S, r.id)); for (const k of ['fuel', 'maint', 'crew', 'lease']) assert.ok(Math.abs(f.cost[k] - o.f.cost[k]) <= 0.02 * f.cost[k], `${id} ${k}: ${Math.round(o.f.cost[k])} promised, ${Math.round(f.cost[k])} real`);
   }
 });
+test('new destinations for spare hours fit the week and pay what they promise', () => {
+  const S = fresh({ diff: 'free' }); start(S, 'WLG', 'a20n', 12); const p = S.planes[0], room = Sim.spare(S, p), list = Sim.fillRoutes(S, p, 40, room); S.hubs.AKL.gates = 5; Sim.dirty(S);
+  assert.ok(Math.abs(room.hours + Sim.hoursUsed(S, p) - Sim.PLANE_HOURS) < 1e-6); assert.ok(room.hours > 60 && list.length >= 5, `${room.hours} hours, ${list.length} cities`);
+  for (const c of room.cities) { assert.ok(!Sim.findRoute(S, 'AKL', c) && Sim.dist('AKL', c) <= room.km + 1, c); assert.ok(Sim.room(S, p, { id: -1, a: 'AKL', b: c }).n >= 1, `${c} fits`); }
+  for (const a of Sim.AIRPORTS) if (a.code !== 'AKL' && a.code !== 'WLG' && !room.cities.has(a.code) && Sim.dist('AKL', a.code) >= 80) assert.equal(Sim.room(S, p, { id: -1, a: 'AKL', b: a.code }).n, 0, `${a.code} does not`);
+  list.forEach((o, i) => { assert.ok(o.n >= 1 && o.n <= o.max && o.hours <= room.hours + 1e-6 && o.gain > 0, o.code); assert.ok(!i || o.gain <= list[i - 1].gain); });
+  const o = list[0], r = Sim.openRoute(S, 'AKL', o.code).route, got = Sim.assign(S, p.id, r.id, o.n); assert.equal(got.n, o.n); Sim.optimiseFares(S, r.id); const real = Sim.forecast(S, r, Sim.assignsOf(S, r.id)).profit; assert.ok(real > o.gain * 0.97 && real < o.gain * 1.25, `${Math.round(o.gain)} promised, ${Math.round(real)} real`);
+  assert.ok(Math.abs(Sim.spare(S, p).hours - (room.hours - o.hours)) < 1e-6, 'and the week is that much fuller');
+});
+test('spare hours stay within your permits, and need free departures', () => {
+  const S = Sim.newGame({ name: 'Test Air', code: 'TA', livery: LIV, home: 'AKL', diff: 'normal', seed: 7 }); start(S, 'WLG', 'at72', 8); const p = S.planes[0], room = Sim.spare(S, p); assert.ok(room.cities.size > 0);
+  for (const c of room.cities) assert.equal(Sim.AP[c].country, 'New Zealand', c); const full = Sim.gateCap(S, 'AKL'), r = S.routes[0]; const keep = p.rot[0].n; p.rot[0].n = full; Sim.dirty(S); assert.equal(Sim.spare(S, p).cities.size, 0); assert.equal(Sim.fillRoutes(S, p).length, 0); p.rot[0].n = keep; Sim.dirty(S);
+});

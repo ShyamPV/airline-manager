@@ -1100,6 +1100,27 @@
     return cand.map(({ a }) => { const b = adviseTypes(S, hub, a.code, quick, budget === undefined ? undefined : budget - routeCost(S, hub, a.code), carry)[0]; return b && { code: a.code, d: dist(hub, a.code), best: b }; }).filter(o => o && o.best.full > 0).sort((p, q) => q.best.full / (q.best.lease.deposit + 1e6) - p.best.full / (p.best.lease.deposit + 1e6)).slice(0, n);
   }
 
+  // The hours an aircraft has left this week: how far it could go and be back in them, and the new cities that covers.
+  function spare(S, p) {
+    const t = TYPE[p.type], a = p.base, hours = Math.max(0, PLANE_HOURS - hoursUsed(S, p)), gate = S.hubs[a] ? Math.max(0, gateCap(S, a) - departures(S, a)) : 0, cities = new Set();
+    let km = Math.min(t.range, permits.reach(S)); if (cycleTime(S, t, km) > hours) { let lo = 0; for (let i = 0; i < 18; i++) { const mid = (lo + km) / 2; if (cycleTime(S, t, mid) > hours) km = mid; else lo = mid; } km = lo; }
+    if (gate && km >= 80) for (const o of AIRPORTS) { const d = dist(a, o.code); if (o.code !== a && d >= 80 && cycleTime(S, t, d) <= hours + 1e-6 && !whyNotFly(t, a, o.code) && permits.may(S, a, o.code) && !findRoute(S, a, o.code)) cities.add(o.code); }
+    return { hours, gate, km, cities };
+  }
+  // New destinations for those hours, best first: how many trips fit and what they would add. Leaves out any that wouldn't earn back the launch fee in half a year.
+  function fillRoutes(S, p, n = 8, room = spare(S, p)) {
+    const x = X(S), t = TYPE[p.type], a = p.base, list = [], fly = k => [{ type: t, cfg: p.cfg, plane: p, n: k }];
+    let goals = [...room.cities].map(c => { const d = dist(a, c), cyc = cycleTime(S, t, d); return { c, d, cyc, max: Math.min(Math.floor(room.hours / cyc + 1e-6), room.gate), r: { id: -1, a, b: c, fare: defaultFare() } }; });
+    // From a big hub that can be 300 cities: a quick look at usual fares first, then the best of them properly
+    if (goals.length > 40) { for (const o of goals) o.s = forecast(S, o.r, fly(o.max), x).profit; goals = goals.sort((u, v) => v.s - u.s).slice(0, 40); }
+    for (const { c, d, cyc, max, r } of goals) {
+      let best = null;
+      for (const k of new Set([Math.ceil(max / 3), Math.ceil(max * 2 / 3), max])) { const as = fly(k); r.fare = bestFares(S, r, as, x); const f = forecast(S, r, as, x); if (!best || f.profit > best.f.profit) best = { n: k, f }; }
+      if (best.f.profit * 26 > routeCost(S, a, c)) list.push({ code: c, d, n: best.n, max, hours: best.n * cyc, gain: best.f.profit, grade: gradeOf(best.f.load, best.f.profit / best.f.total) });
+    }
+    return list.sort((u, v) => v.gain - u.gain).slice(0, n);
+  }
+
   // What one aircraft could earn on a route each way: the best passenger type against the best freighter.
   function pays(S, a, b) {
     const x = X(S), d = dist(a, b), r = { id: 0, a, b, fare: defaultFare() }, gate = S.hubs[a] ? Math.max(1, gateCap(S, a) - departures(S, a)) : 90, out = {};
@@ -1175,7 +1196,7 @@
     presetCfg, defaultCfg, cfgUnits, cfgOk, onSale, newBuild, leasable, depositWeeks, leaseTerms, leaseAge, leadDays, bulk, routeCost, hubCost, facilityCost,
     debt, netWorth, airlineValue, creditScore, creditLimit, loanRate, loanRoom, overdraft, lastProfits, overheadWeekly, adBudget,
     whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, refitCost, refit, checkCost, checkDays, sendCheck,
-    openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, closed, news, goals,
+    openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, spare, fillRoutes, closed, news, goals,
     PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, medals, nextGoals, MEDAL_XP,
     question: S => live.question(S), answer: (S, i) => live.answer(S, i), trialOffer: S => live.trialOffer(S), startTrial: (S, id) => live.startTrial(S, id), endTrial: S => live.endTrial(S),
     onLicence: null, onRegion: null, onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null, onWorld: null, onRival: null, onAsk: null, onStar: null, onTrial: null,

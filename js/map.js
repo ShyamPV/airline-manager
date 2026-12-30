@@ -330,7 +330,7 @@
       const code = o.a.code, hub = S && S.hubs[code], mine = x && x.at[code], picked = sel.city === code || (opt.preview && (opt.preview.a === code || opt.preview.b === code)) || hover === code;
       const news = S && (S.invites.some(i => i.city === code) || S.quests.some(q => q.city === code && !q.done) || S.events.some(e => e.cargo && e.city === code)), struck = opt.event && mine && !opt.event.all && Sim.live.covers(opt.event, code);
       if (opt.plain) continue;
-      o.shut = !!able && !hub && !mine && !able.has(code); const near = few && !o.shut && ppd > 3.5;      // while there are only a few places to go, show them all
+      o.shut = !!able && !hub && (opt.strict || !mine) && !able.has(code); const near = few && !o.shut && ppd > 3.5;      // while there are only a few places to go, show them all
       o.speck = !hub && !mine && !picked && !news && !near && o.a.pax < min; if (o.speck && o.a.pax < speck) continue;
       o.near = near; o.show = true; o.pr = (picked ? 1000 : 0) + (hub ? 600 : 0) + (mine ? 200 : 0) + (near ? 150 : 0) + (o.shut ? o.a.pax * 0.2 : o.a.pax); o.hub = hub; o.mine = mine; o.picked = picked; o.struck = struck; list.push(o);
     }

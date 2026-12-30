@@ -6,10 +6,10 @@ const CLASS_KEYS = ['y', 'j', 'f', 'c'];
 function select(sel, keepPage) {
   ui.sel = sel; ui.dirty = true; for (const k of ['hubs', 'own', 'types']) delete ui.more[k];   // only the panel's own lists fold up again
   if (!sel || sel.kind !== 'plan') ui.plan = null;
-  if (sel && !keepPage && ['city', 'plan', 'new'].includes(sel.kind) && ui.page !== 'map') ui.page = 'map';
+  if (sel && !keepPage && ['city', 'plan', 'new', 'fill'].includes(sel.kind) && ui.page !== 'map') ui.page = 'map';
   if (sel) $('#dock').scrollTop = 0;
 }
-act.undock = () => { if (ui.sel && ui.sel.kind === 'plan' && ui.plan.add) select({ kind: 'route', id: ui.plan.add }, true); else select(null, true); };
+act.undock = () => { const from = ui.sel && (ui.sel.kind === 'fill' ? ui.sel.id : ui.sel.kind === 'plan' && ui.plan.fill); if (from) select({ kind: 'plane', id: from }, true); else if (ui.sel && ui.sel.kind === 'plan' && ui.plan.add) select({ kind: 'route', id: ui.plan.add }, true); else select(null, true); };
 act.newroute = d => { const S = ui.S, c = d.id || (ui.sel && ui.sel.kind === 'city' && ui.sel.id); if (S.hubs[c]) ui.from = c; else if (!S.hubs[ui.from]) ui.from = S.home; select({ kind: 'new' }); GameMap.focus(ui.from, 1.35); };
 act.city = d => { select({ kind: 'city', id: d.id }); GameMap.focus(d.id); };
 act.route = d => { select({ kind: 'route', id: +d.id }, true); const r = Sim.routeById(ui.S, +d.id); if (r && ui.page === 'map') GameMap.fit([r.a, r.b], 1, 5); };
@@ -126,14 +126,16 @@ act.openhub = d => confirmBox(`Open a hub in ${esc(city(d.id))}?`, `It costs ${m
 
 // ---------- the route planner ----------
 act.plan = d => {
-  const S = ui.S, a = d.a, b = d.b, old = Sim.findRoute(S, a, b);
+  const S = ui.S, a = d.a, b = d.b, old = Sim.findRoute(S, a, b), own = d.p && Sim.planeById(S, +d.p);
   if (barredFrom(S, a, b)) { act.city({ id: b }); return; }      // its panel says what to do about it
-  ui.plan = { a, b, add: old ? old.id : 0, how: 'lease', type: null, plane: 0, preset: null, n: 0, qty: 1, fare: old ? { ...old.fare } : { y: 1, j: 1, f: 1, c: 1 }, auto: true, carry: d.v || bothWays(S, a, b).best };
+  ui.plan = { a, b, add: old ? old.id : 0, how: 'lease', type: null, plane: 0, preset: null, n: 0, qty: 1, fare: old ? { ...old.fare } : { y: 1, j: 1, f: 1, c: 1 }, auto: true, fill: own ? own.id : 0, carry: d.v || (own ? sideOf(TYPE[own.type], own.cfg) : bothWays(S, a, b).best) };
   const pseudo = old || { id: -1, a, b }, idle = S.planes.filter(p => !p.rot.length && (!d.v || sideOf(TYPE[p.type], p.cfg) === d.v) && Sim.room(S, p, pseudo).n);
-  if (d.t) ui.plan.type = d.t;
+  if (own) { ui.plan.how = 'fleet'; ui.plan.plane = own.id; }
+  else if (d.t) ui.plan.type = d.t;
   else if (idle.length) { ui.plan.how = 'fleet'; ui.plan.plane = fleetFit(S, a, b).find(o => idle.includes(o.p)).p.id; }
-  select({ kind: 'plan' }); planPick(); GameMap.fit([a, b], 1, 5);
+  select({ kind: 'plan' }); planPick(); if (own && +d.n) ui.plan.n = +d.n; GameMap.fit([a, b], 1, 5);
 };
+act.planother = () => { ui.plan.fill = 0; ui.plan.plane = 0; planPick(); };
 // Your own aircraft with room for this route, the one that would add most first
 const fleetFit = (S, a, b) => cached('fit' + a + b, Sim.X(S), () => {
   const old = Sim.findRoute(S, a, b), r = old || { id: -1, a, b, fare: { y: 1, j: 1, f: 1, c: 1 } }, on = old ? Sim.assignsOf(S, old.id) : [], seen = new Map();
@@ -169,13 +171,15 @@ function planState(S, P) {
 }
 dockView.plan = S => {
   const P = ui.plan, r = planRoute(S, P), d = Sim.dist(P.a, P.b), m = Sim.market(P.a, P.b), riv = Sim.rivalsOn(S, P.a, P.b), st = planState(S, P);
-  let h = dockHead(`${esc(city(P.a))} to ${esc(city(P.b))}`, `${P.add ? 'Add aircraft' : 'New route'} · ${km(d)}`, st && st.f ? gradeTag(Sim.gradeOf(st.f.load, st.f.profit / st.f.total), 1) : '');
-  const origins = P.add ? [] : Object.keys(S.hubs).filter(c => c !== P.b);
+  const own = P.fill && P.how === 'fleet' && P.plane === P.fill && Sim.planeById(S, P.fill);      // filling the week of one aircraft
+  let h = dockHead(`${esc(city(P.a))} to ${esc(city(P.b))}`, `${own ? `${P.add ? 'More trips' : 'New route'} for ${own.reg}` : P.add ? 'Add aircraft' : 'New route'} · ${km(d)}`, st && st.f ? gradeTag(Sim.gradeOf(st.f.load, st.f.profit / st.f.total), 1) : '');
+  const origins = P.add || own ? [] : Object.keys(S.hubs).filter(c => c !== P.b);
   h += `<section>${origins.length > 1 ? `<label class="field"><span>Flying from</span><select data-ch="planfrom">${origins.map(c => { const old = Sim.findRoute(S, c, P.b), no = barredFrom(S, c, P.b); return `<option value="${c}"${c === P.a ? ' selected' : ''}${old || no ? ' disabled' : ''}>${esc(city(c))}, ${old ? 'you fly this' : km(Sim.dist(c, P.b)) + (no ? ', beyond your licence' : '')}</option>`; }).join('')}</select></label>` : ''}${facts([['Travellers a week, each way', num(m.total), `${num(m.y)} economy, ${num(m.j)} business, ${num(m.f)} first`], ['Cargo a week, each way', `${num(m.c)} t`], ['Rivals', riv.length ? riv.map(o => `${esc(o.v.name)} (${o.q.freq} a week)`).join(', ') : 'None on this route']])}</section>`;
-  h += `<section><h3>What to carry</h3>${versus(S, P.a, P.b, 'plancarry', P.carry)}</section>`;
+  if (!own) h += `<section><h3>What to carry</h3>${versus(S, P.a, P.b, 'plancarry', P.carry)}</section>`;
   const fleet = fleetFit(S, P.a, P.b), ownOn = fleet.slice(0, ui.more.own ? 200 : 5); if (P.how === 'fleet' && !ownOn.some(o => o.p.id === P.plane)) ownOn.push(...fleet.filter(o => o.p.id === P.plane));
-  h += `<section><h3>Aircraft</h3>${seg('planhow', [['fleet', `Your fleet (${fleet.length})`, !fleet.length], ['lease', 'Lease'], ['buy', 'Buy new']], P.how)}`;
-  if (P.how === 'fleet') h += `<ul class="picks">${ownOn.map(({ p, n, gain }) => pickRow('planplane', p.id, P.plane === p.id, TYPE[p.type], `${p.reg}, ${p.rot.length ? `room for ${n}` : 'idle'}`, signed(gain), p.cfg)).join('')}</ul>${fleet.length > 5 && !ui.more.own ? btn(`Show all ${fleet.length}`, 'more', { v: 'own' }, { cls: 'text' }) : ''}`;
+  h += own ? `<section><h3>Aircraft</h3><ul class="picks">${pickRow('planplane', own.id, true, TYPE[own.type], `${own.reg}, ${own.rot.length ? `${Math.floor(spareOf(S, own).hours)} hours free` : 'idle'}`, '', own.cfg)}</ul>${btn('Use another aircraft', 'planother', {}, { cls: 'text' })}` : `<section><h3>Aircraft</h3>${seg('planhow', [['fleet', `Your fleet (${fleet.length})`, !fleet.length], ['lease', 'Lease'], ['buy', 'Buy new']], P.how)}`;
+  if (own);
+  else if (P.how === 'fleet') h += `<ul class="picks">${ownOn.map(({ p, n, gain }) => pickRow('planplane', p.id, P.plane === p.id, TYPE[p.type], `${p.reg}, ${p.rot.length ? `room for ${n}` : 'idle'}`, signed(gain), p.cfg)).join('')}</ul>${fleet.length > 5 && !ui.more.own ? btn(`Show all ${fleet.length}`, 'more', { v: 'own' }, { cls: 'text' }) : ''}`;
   else {
     const list = planTypes(S, P);
     h += list.length ? `<ul class="picks">${(ui.more.types ? list : list.slice(0, 5).concat(list.slice(5).filter(o => o.type.id === P.type))).map(o => pickRow('plantype', o.type.id, P.type === o.type.id, o.type, P.how === 'lease' ? `${money(o.lease.deposit)} deposit` : `${money(o.type.price)}, ${Sim.leadDays(o.type)} days`, signed(P.how === 'lease' ? o.full : o.full + o.lease.rate), o.cfg)).join('')}</ul>${list.length > 5 ? btn(ui.more.types ? 'Show fewer' : `Show all ${list.length} that can fly this`, 'more', { v: 'types' }, { cls: 'text' }) : ''}`
@@ -185,7 +189,8 @@ dockView.plan = S => {
   if (!st) return h;
   if (st.max < 1) h += `<p class="note bad">${icon('triangle-alert')}<span>${st.gate < 1 ? `Your ${esc(city(P.a))} terminal has no free departures. Extend it in Hubs.` : 'This aircraft has no hours left in its week.'}</span></p>`;
   else {
-    h += `<section><h3>Schedule</h3><label class="sl"><span>Round trips a week${P.how !== 'fleet' && P.qty > 1 ? ', each' : ''}</span><b>${P.n}</b>${slider('plann', P.n, 1, st.max, 1, { label: 'Round trips a week' })}</label><p class="mute">Each round trip takes ${hrs(Sim.cycleTime(S, st.t, d))}, so one aircraft can fly up to ${Sim.maxTrips(S, st.t, d)} a week.</p>`;
+    h += `<section><h3>Schedule</h3><label class="sl"><span>Round trips a week${P.how !== 'fleet' && P.qty > 1 ? ', each' : ''}</span><b>${P.n}</b>${slider('plann', P.n, 1, st.max, 1, { label: 'Round trips a week' })}</label><p class="mute">Each round trip takes ${hrs(Sim.cycleTime(S, st.t, d))}${st.plane && st.plane.rot.length ? '.' : `, so one aircraft can fly up to ${Sim.maxTrips(S, st.t, d)} a week.`}</p>`;
+    if (st.plane) { const w = weekWith(S, st.plane, st.r, P.n); h += `<p class="line"><span>Its week with this route</span><b>${w} of ${Sim.PLANE_HOURS} hours</b></p>${meter(w / Sim.PLANE_HOURS)}`; }
     if (P.how !== 'fleet') h += `<p class="line"><span>Number of aircraft</span>${stepper('planqty', {}, P.qty, 20, 'aircraft').replace(/data-v="0"/, 'data-v="1" disabled')}</p>`;
     if (st.cfg.box) h += `<p class="mute">Seats out: ${num(Sim.cargoOf(st.t, st.cfg), 1)} t of cargo each way. You can put seats back later.</p>`;
     else if (P.how !== 'fleet' && st.t.seats) h += `<label class="field"><span>Cabin</span><select data-ch="planpreset">${P.preset ? '' : `<option value="" selected>Suggested</option>`}${Object.entries(Sim.PRESETS).filter(([k]) => k !== 'box').map(([k, v]) => `<option value="${k}"${P.preset === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label><p class="mute">${cabin(st.cfg)}</p>`;
@@ -227,8 +232,50 @@ act.plango = () => {
   if (!r) { const o = Sim.openRoute(S, P.a, P.b, P.fare); if (!attempt(o)) return; r = o.route; }
   if (P.how === 'fleet') { if (!attempt(Sim.assign(S, P.plane, r.id, P.n))) return; }
   else { const o = Sim.acquire(S, { type: P.type, cfg: st.cfg, how: P.how, base: P.a, n: P.qty, route: r.id, trips: P.n }); if (!attempt(o)) return; if (o.planes) for (const p of o.planes) Sim.assign(S, p.id, r.id, P.n); }
-  r.fare = { ...P.fare }; Sim.dirty(S); Sound.stamp(); if (!P.add) { moment({ art: gicon('routes'), title: `${city(P.a)} to ${city(P.b)}`, sub: 'New route. Ready for boarding.' }); Fx.confetti($('#dock .btn.main'), 40); }
-  select({ kind: 'route', id: r.id }); if (!ui.speed) act.speed({ v: 1 });
+  const own = P.fill && P.how === 'fleet' && P.plane === P.fill && Sim.planeById(S, P.fill);
+  r.fare = { ...P.fare }; Sim.dirty(S); Sound.stamp(); if (!P.add) { moment({ art: gicon('routes'), title: `${city(P.a)} to ${city(P.b)}`, sub: own ? `New route. ${own.reg} now flies ${Math.round(Sim.hoursUsed(S, own))} of ${Sim.PLANE_HOURS} hours a week` : 'New route. Ready for boarding.' }); Fx.confetti($('#dock .btn.main'), 40); }
+  if (own) select({ kind: 'plane', id: own.id }, true); else select({ kind: 'route', id: r.id });      // back to the aircraft, which may have hours left
+  if (!ui.speed) act.speed({ v: 1 });
+};
+
+// ---------- new destinations for the hours an aircraft has left ----------
+const weekWith = (S, p, r, n) => { const cyc = Sim.cycleTime(S, TYPE[p.type], Sim.dist(r.a, r.b)), cur = p.rot.find(q => q.r === r.id); return Math.round(Sim.hoursUsed(S, p) + (n - (cur ? cur.n : 0)) * cyc); };
+const spareOf = (S, p) => cached('spare', [p.id, p.base, JSON.stringify(p.cfg), JSON.stringify(p.rot), Sim.departures(S, p.base), rightsStamp(S), marketStamp(S)].join(), () => { const F = Sim.spare(S, p); return { ...F, list: Sim.fillRoutes(S, p, 40, F) }; });
+const fillRows = (p, F, list) => `<ul class="ideas fills">${list.map(o => `<li><button type="button" data-do="fillto" data-p="${p.id}" data-b="${o.code}">${gradeTag(o.grade)}<span><b>${esc(city(o.code))}</b><small>${km(o.d)}, ${many(o.n, 'trip')}</small></span><span class="r">${signed(o.gain)}<small>a week</small></span><span class="fits">${meter(o.hours / F.hours)}<small>${Math.min(Math.round(o.hours), Math.floor(F.hours))} of ${Math.floor(F.hours)} h</small></span></button></li>`).join('')}</ul>`;
+const gateFull = p => `<p class="note">${icon('warehouse')}<span>Your ${esc(city(p.base))} terminal has no free departures, so nothing more can fly from it.</span></p>${btn('Extend the terminal', 'terminal', { id: p.base }, { cls: 'wide' })}`;
+// In the aircraft's own panel
+function spareBox(S, p) {
+  const F = spareOf(S, p), idle = !p.rot.length, left = Math.floor(F.hours), could = S.routes.filter(r => r.a === p.base && !p.rot.some(q => q.r === r.id) && Sim.room(S, p, r).n);
+  const box = html => `<section><h3>${idle ? 'Give it a route' : `Fill its ${many(left, 'spare hour')}`}</h3>${html}</section>`;
+  if (!F.gate) return idle || left >= SPARE ? box(gateFull(p)) : '';
+  if (!F.cities.size && !could.length) return idle ? box('<p class="mute">Nowhere new is within its range and your permits.</p>') + licenceNote(S) : '';
+  const flown = could.length ? `<label class="field"><span>${F.cities.size ? 'Or add a route you already fly' : 'Add a route you already fly'}</span><select data-ch="addrot"><option value="">Choose…</option>${could.map(r => `<option value="${r.id}">${esc(city(r.b))} (up to ${Sim.room(S, p, r).n})</option>`).join('')}</select></label>` : '';
+  if (!F.cities.size) return box(flown);
+  return box(`<p class="mute">${F.list.length ? `New destinations it can reach${idle ? '' : ' and be back from in time'}.` : `${F.cities.size === 1 ? 'One new city fits' : `${num(F.cities.size)} new cities fit`}, but ${F.cities.size === 1 ? 'it doesn’t look' : 'none looks'} worth opening right now.`}</p>${fillRows(p, F, F.list.slice(0, 3))}${btn(F.list.length > 3 ? 'More on the map' : 'Choose on the map', 'fill', { id: p.id }, { cls: 'wide', icon: 'map' })}${flown}`);
+}
+// On the map: only the cities that fit stay bright
+dockView.fill = (S, id) => {
+  const p = Sim.planeById(S, id); if (!p) return null;
+  const F = spareOf(S, p), idle = !p.rot.length, by = ui.view.fillby || 'gain', list = by === 'hours' ? [...F.list].sort((a, b) => Math.round(b.hours) - Math.round(a.hours) || b.gain - a.gain) : F.list, cap = ui.more.fills ? 40 : 8;
+  let h = dockHead(idle ? 'Where to?' : `Fill ${many(Math.floor(F.hours), 'hour')}`, `${p.reg}, ${esc(TYPE[p.type].name)}, based in ${esc(city(p.base))}`);
+  if (!idle) h += `<section><p class="line"><span>Hours used this week</span><b>${Math.round(Sim.hoursUsed(S, p))} of ${Sim.PLANE_HOURS}</b></p>${meter(Sim.hoursUsed(S, p) / Sim.PLANE_HOURS)}</section>`;
+  if (!F.gate) return h + `<section>${gateFull(p)}</section>`;
+  if (!F.cities.size) return h + `<section><p>${idle ? 'Nowhere new is within its range and your permits.' : 'No new city fits in the time left. Its week is as good as full.'}</p></section>${licenceNote(S)}`;
+  return h + `<section><p>${F.list.length ? 'Pick one of these, or click any bright city on the globe.' : 'None of the cities it could reach looks worth opening right now. You can still click a bright one on the globe.'} ${F.cities.size === 1 ? 'One new city fits' : `${num(F.cities.size)} new cities fit`}${idle ? '' : ' in the time left'}.</p>${F.list.length > 1 ? seg('fillby', [['gain', 'Earns most'], ['hours', 'Fills most hours']], by) : ''}${fillRows(p, F, list.slice(0, cap))}${list.length > 8 && !ui.more.fills ? btn(`Show all ${list.length}`, 'more', { v: 'fills' }, { cls: 'text' }) : ''}</section>${licenceNote(S)}`;
+};
+act.fillby = d => { ui.view.fillby = d.v; };
+act.fill = d => { const S = ui.S, p = Sim.planeById(S, +d.id), F = spareOf(S, p); ui.from = p.base; select({ kind: 'fill', id: p.id }); GameMap.fit([p.base, ...F.list.slice(0, 8).map(o => o.code)], 1.2, 5); };
+act.terminal = d => { ui.view.hub = d.id; act.page({ v: 'hubs' }); };
+// Why this aircraft can't add trips to a city, or nothing if it can
+function cantFill(S, p, b) {
+  if (b === p.base) return 'That’s where it’s based.'; if (barredFrom(S, p.base, b)) return `${lockLine(S, p.base, b)}.`;
+  const old = Sim.findRoute(S, p.base, b), cur = old && p.rot.find(q => q.r === old.id), q = Sim.room(S, p, old || { id: -1, a: p.base, b }), cyc = Sim.cycleTime(S, TYPE[p.type], Sim.dist(p.base, b)), left = Sim.PLANE_HOURS - Sim.hoursUsed(S, p);
+  if (Sim.whyNotFly(TYPE[p.type], p.base, b)) return q.why; if (cyc > left + 1e-6) return `One round trip to ${city(b)} takes ${hrs(cyc)}, and ${p.reg} has ${hrs(left)} left.`;
+  return q.n > (cur ? cur.n : 0) ? '' : q.why || `${city(p.base)} terminal is full. Extend it in Hubs.`;
+}
+act.fillto = d => {
+  const S = ui.S, p = Sim.planeById(S, +d.p); if (!p) return; const why = cantFill(S, p, d.b); if (why) { toast(esc(why), 'no'); return; }
+  const o = spareOf(S, p).list.find(q => q.code === d.b); act.plan({ a: p.base, b: d.b, p: p.id, n: o ? o.n : 0 });
 };
 
 // ---------- a route ----------
@@ -269,9 +316,7 @@ dockView.plane = (S, id) => {
   let h = dockHead(p.reg, `${esc(full(t))} · based in ${esc(city(p.base))}`, pin('plane', id, p.reg)) + `<div class="hang">${planePic(t)}</div>`;
   h += `<section><p class="line"><span>${p.check ? `${AWAY[p.check.kind] || 'In the hangar'} until ${when(S, p.check.until)}` : w.a ? `Flying ${esc(city(w.a))} to ${esc(city(w.b))}` : `On the ground in ${esc(city(w.at))}`}</span>${w.a ? `<span>${hrs(Math.max(0, w.arr - S.t))} to go</span>` : ''}</p>${w.a ? meter(w.f) : ''}</section>`;
   h += `<section><h3>This week</h3>${p.rot.length ? weekStrip(S, p, true) : '<p class="mute">Nothing scheduled. An idle aircraft still costs money.</p>'}<p class="line"><span>${Math.round(used)} of ${Sim.PLANE_HOURS} hours used</span></p>${meter(used / Sim.PLANE_HOURS)}<ul class="list plain">${p.rot.map(q => { const r = Sim.routeById(S, q.r); return r ? `<li><button type="button" class="link" data-do="route" data-id="${r.id}"><b>${esc(city(r.b))}</b><small>${hrs(Sim.blockTime(t, Sim.dist(r.a, r.b)))} each way</small></button><span class="rt">${pin('route', r.id, `${city(r.a)} to ${city(r.b)}`)}${stepper('trips', { p: id, r: r.id }, q.n, Sim.room(S, p, r).n, 'trips')}</span></li>` : ''; }).join('')}</ul>`;
-  const could = S.routes.filter(r => r.a === p.base && !p.rot.some(q => q.r === r.id) && Sim.room(S, p, r).n);
-  if (could.length) h += `<label class="field"><span>Add a route</span><select data-ch="addrot"><option value="">Choose…</option>${could.map(r => `<option value="${r.id}">${esc(city(r.b))} (up to ${Sim.room(S, p, r).n})</option>`).join('')}</select></label>`;
-  h += '</section>';
+  h += '</section>' + spareBox(S, p);
   h += `<section><h3>Condition</h3><p class="line"><span>${pct(p.cond)}</span><span class="mute">${p.cond > 0.7 ? 'Good' : p.cond > 0.45 ? 'Due a check soon' : 'Overdue: delays and cancellations rise'}</span></p>${meter(p.cond, { cls: p.cond < 0.45 ? 'warn' : '' })}${btn(work ? 'Work already planned' : 'Send for a heavy check', 'check', { id }, { cls: 'wide', icon: 'wrench', note: work ? '' : `${money(Sim.checkCost(S, p))}, ${Sim.checkDays(S, p)} days`, off: !!work })}</section>`;
   h += `<section><h3>Cabin</h3>${t.seats ? `${p.cfg.box ? `<p>${sideTag('cargo')}Seats out, ${num(Sim.cargoOf(t, p.cfg), 1)} t of cargo</p>` : `<p>${cabin(p.cfg)}</p><p class="line"><span>Comfort</span><b>${Math.round(Sim.comfort(t, p.cfg))} of 100</b></p>`}${btn(p.cfg.box ? 'Put the seats back' : 'Take the seats out for cargo', 'swapcabin', { id }, { cls: 'wide', icon: 'refresh-cw', note: work ? '' : `${money(Sim.swapCost(t))}, ${Sim.SWAP_DAYS} days`, off: !!work || S.cash < Sim.swapCost(t) })}${btn('Change the cabin', 'refit', { id }, { cls: 'wide', icon: 'armchair', off: !!work })}` : `<p>Freighter, ${t.cargo} t of cargo.</p>`}</section>`;
   h += `<section><h3>Money</h3>${facts([['Last week', p.last ? signed(p.last.profit) : 'No full week yet', 'Income less flight costs and lease.'], ['Since it joined', signed(p.total)], ['Age', `${age.toFixed(1)} years`], p.own === 'lease' ? ['Lease', `${money(p.rate)} a week`] : ['Value', money(Sim.planeValue(S, p))]])}<div class="row">${p.own === 'lease' ? btn('Buy it', 'buyout', { id }, { note: money(Sim.buyoutPrice(S, p)), off: S.cash < Sim.buyoutPrice(S, p) }) + btn('Return it', 'dispose', { id }, { cls: 'quiet' }) : btn('Sell it', 'dispose', { id }, { cls: 'quiet', note: money(Sim.salePrice(S, p)) })}</div></section>`;
