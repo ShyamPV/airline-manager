@@ -177,3 +177,21 @@ test('several leased aircraft can be bought together, all or none', () => {
   S.cash = cost + 5e6; const r = Sim.buyouts(S, [ids[0], ids[1], ids[1], 987654]); assert.ok(r.ok && r.n === 2, 'each counts once, unknown ones are skipped'); assert.equal(S.planes.filter(p => p.own === 'owned').length, 2);
   const r2 = Sim.buyouts(S, ids); assert.ok(r2.ok && r2.n === 2); assert.ok(Math.abs(S.cash - 5e6) < 1 && Math.abs(r.cost + r2.cost - cost) < 1 && Math.abs(r.saves + r2.saves - rate) < 1); assert.ok(S.planes.every(p => p.own === 'owned' && p.rate === 0 && p.deposit === 0));
 });
+test('an aircraft knows what it makes at each destination', () => {
+  const S = fresh({ diff: 'free' }); start(S, 'WLG', 'a20n', 10); start(S, 'CHC', 'a20n', 9); const [p, o] = S.planes, wlg = S.routes[0], chc = S.routes[1], nan = Sim.openRoute(S, 'AKL', 'NAN').route; assert.ok(Sim.assign(S, p.id, nan.id, 4).ok && Sim.assign(S, p.id, chc.id, 3).ok);
+  const e = Sim.earnings(S, p); assert.deepEqual(e.map(q => q.r.b), ['WLG', 'NAN', 'CHC']); for (const q of e) { assert.ok(Math.abs(q.net / q.n - q.trip) < 1e-6 && Math.abs(q.net / q.hours - q.hour) < 1e-6); assert.ok(q.less < 0 || q.net < 0 || q.r === chc, 'fewer trips earn less'); }
+  const f = Sim.forecast(S, chc, Sim.assignsOf(S, chc.id)), both = [p, o].reduce((s, z) => s + Sim.earnings(S, z).find(q => q.r === chc).net, 0); assert.ok(Math.abs(both - f.profit - f.cost.lease) < 1, 'two aircraft share a route fairly');
+  const more = e[1].more; Sim.assign(S, p.id, nan.id, 5); const f5 = Sim.forecast(S, nan, Sim.assignsOf(S, nan.id)); assert.ok(Math.abs(f5.profit + f5.cost.lease - e[1].net - more) < 1, 'one more trip adds what it says');
+  Sim.step(S, 168 * 2); const by = p.last.by; assert.ok(Math.abs(Object.values(by).reduce((a, b) => a + b, 0) - (p.last.rev - p.last.cost)) < 10, 'last week adds up'); assert.equal(Object.keys(by).length, 3); assert.equal(Sim.earnings(S, p)[1].last, by[nan.id]); assert.deepEqual(JSON.parse(Sim.save(S)).planes ? Sim.load(Sim.save(S)).planes[0].last.by : by, by);
+});
+test('the best trips beat every other split of the week', () => {
+  for (const [type, dests, gates] of [['a20n', ['WLG', 'SYD'], 3], ['a20n', ['CHC', 'NAN', 'BNE'], 3], ['at72', ['WLG', 'CHC', 'NSN'], 1], ['a21f', ['SYD'], 3]]) {
+    const S = fresh({ diff: 'free' }); S.hubs.AKL.gates = gates; Sim.dirty(S); const p = Sim.acquire(S, { type, cfg: Sim.defaultCfg(Sim.TYPE[type]), how: 'lease', base: 'AKL' }).planes[0]; for (const d of dests) { const r = Sim.openRoute(S, 'AKL', d).route; assert.ok(Sim.assign(S, p.id, r.id, 2).ok); }
+    const before = Sim.sum(Sim.earnings(S, p), q => q.net), b = Sim.bestTrips(S, p), t = Sim.TYPE[type], cyc = b.trips.map(o => Sim.cycleTime(S, t, Sim.dist(o.r.a, o.r.b))), memo = cyc.map(() => []);
+    const val = (i, n) => { if (memo[i][n] === undefined) { const r = b.trips[i].r, as = [{ type: t, cfg: p.cfg, plane: p, n }], f = Sim.forecast(S, { ...r, fare: Sim.bestFares(S, r, as) }, as); memo[i][n] = f.profit + f.cost.lease; } return memo[i][n]; };
+    let top = -Infinity; const go = (i, h, g, s) => { if (i === cyc.length) { top = Math.max(top, s); return; } for (let n = 1; n * cyc[i] <= h + 1e-6 && n <= g; n++) go(i + 1, h - n * cyc[i], g - n, s + val(i, n)); }; go(0, Sim.PLANE_HOURS, Sim.gateCap(S, 'AKL'), 0);
+    const mine = Sim.sum(b.trips.map((o, i) => val(i, o.n)), v => v); assert.ok(mine > top - 5, `${type} ${dests}: ${Math.round(mine)} of ${Math.round(top)}`); assert.ok(Math.abs(b.gain - (mine - before)) < 1, 'the gain is right');
+    const r = Sim.tuneTrips(S, p.id); assert.ok(r.ok); assert.deepEqual(p.rot.map(q => q.n), b.trips.map(o => o.n)); assert.ok(Sim.hoursUsed(S, p) <= Sim.PLANE_HOURS + 1e-6 && Sim.departures(S, 'AKL') <= Sim.gateCap(S, 'AKL')); assert.ok(Sim.sum(Sim.earnings(S, p), q => q.net) >= before + b.gain * 0.95, 'and it comes true'); assert.ok(Sim.bestTrips(S, p).gain < Math.max(50, b.gain * 0.02), 'after that there is nothing left to gain');
+  }
+  const S = fresh(); Sim.acquire(S, { type: 'at72', cfg: Sim.defaultCfg(Sim.TYPE.at72), how: 'lease', base: 'AKL' }); assert.equal(Sim.bestTrips(S, S.planes[0]), null); assert.equal(Sim.tuneTrips(S, S.planes[0].id).ok, false);
+});

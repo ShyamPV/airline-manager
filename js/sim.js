@@ -843,6 +843,7 @@
     for (const o of [S.wk, r.wk]) { o.pax += pax; o.seats += seats; o.tonnes += n.c; o.flights++; }
     if (late) S.wk.late++;
     r.wk.rev += rev; r.wk.cost += cost; p.wk.rev += rev; p.wk.cost += cost; p.total += rev - cost;
+    const by = p.wk.by || (p.wk.by = {}); by[r.id] = Math.round((by[r.id] || 0) + rev - cost);      // and what it made at each destination
     S.stats.pax += pax; S.stats.tonnes += n.c; S.stats.flights++; S.stats.earned += rev;
     if (L.d > S.stats.longest) S.stats.longest = L.d;
     addXp(S, (Math.sqrt(pax) * 0.4 + Math.sqrt(n.c) * 0.5) * Math.min(1, 0.2 + L.d / 2700));      // short hops teach you less
@@ -1148,6 +1149,53 @@
     return list.sort((u, v) => v.gain - u.gain).slice(0, n);
   }
 
+  // What an aircraft makes at each of its destinations in a normal week. Its lease is left out: that is owed wherever it flies.
+  // at(k) is what the whole route makes if this aircraft flies it k times.
+  const rentOf = p => p.own === 'lease' ? p.rate : 0;
+  function stops(S, p) {
+    const x = X(S), t = TYPE[p.type];
+    return p.rot.map(q => ({ r: routeById(S, q.r), n: q.n })).filter(o => o.r).map(({ r, n }) => {
+      const all = assignsOf(S, r.id), cyc = cycleTime(S, t, dist(r.a, r.b)), seen = new Map();
+      const at = (k, tune) => {
+        const key = tune ? k : -k - 1; if (seen.has(key)) return seen.get(key);
+        const as = all.map(o => o.plane === p ? { ...o, n: k } : o).filter(o => o.n), v = as.length ? forecast(S, tune ? { ...r, fare: bestFares(S, r, as, x) } : r, as, x).profit + rentOf(p) * Math.min(1, k * cyc / PLANE_HOURS) : 0; seen.set(key, v); return v;
+      };
+      return { r, n, cyc, all, at };
+    });
+  }
+  function earnings(S, p) {
+    const x = X(S), t = TYPE[p.type];
+    return stops(S, p).map(({ r, n, cyc, all, at }) => {
+      const f = perf(S, r, all, x), me = { type: t, cfg: p.cfg }, pax = p.cfg.y * f.lf.y + p.cfg.j * f.lf.j + p.cfg.f * f.lf.f, tn = cargoOf(t, p.cfg) * f.lf.c, tune = !!r.auto;
+      const net = n * (2 * sum(K, k => spaceOf(me, k) * f.lf[k] * f.fare[k]) * (1 - salesCut(S)) - total(flightCost(S, t, p.cfg, r.a, r.b, pax, tn, p)) - total(flightCost(S, t, p.cfg, r.b, r.a, pax, tn, p)));
+      return { r, n, hours: n * cyc, net, hour: net / (n * cyc), trip: net / n, more: room(S, p, r).n > n ? at(n + 1, tune) - at(n, tune) : null, less: at(n - 1, tune) - at(n, tune), last: p.last && p.last.by ? p.last.by[r.id] : undefined };
+    });
+  }
+  // The split of trips over its own destinations that makes the most, with fares to match. Every destination keeps at least one.
+  function bestTrips(S, p) {
+    const l = stops(S, p); if (!l.length) return null;
+    const gate = gateCap(S, p.base) - departures(S, p.base) + sum(l, o => o.n), now = sum(l, o => o.at(o.n)), n = l.map(o => o.n), v = (i, k) => l[i].at(k, true);
+    const fits = (hours, i) => Math.floor(hours / l[i].cyc + 1e-6), used = skip => l.reduce((h, o, i) => skip.includes(i) ? h : h + n[i] * o.cyc, 0), flown = skip => l.reduce((h, o, i) => skip.includes(i) ? h : h + n[i], 0);
+    if (l.length === 1) { for (let k = 1, top = Math.min(fits(PLANE_HOURS, 0), gate); k <= top; k++) if (v(0, k) > v(0, n[0]) + 1) n[0] = k; }
+    // Two at a time, trying every way to share the time between them, until nothing gets better
+    for (let round = 0, better = true; better && round < 8 && l.length > 1; round++) {
+      better = false;
+      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+        const h = PLANE_HOURS - used([i, j]), g = gate - flown([i, j]), top = []; let best = v(i, n[i]) + v(j, n[j]), pick = null;
+        for (let b = 1, m = Math.min(fits(h - l[i].cyc, j), g - 1); b <= m; b++) top[b] = b > 1 && v(j, top[b - 1]) >= v(j, b) ? top[b - 1] : b;
+        for (let a = 1, m = Math.min(fits(h - l[j].cyc, i), g - 1); a <= m; a++) { const b = top[Math.min(fits(h - a * l[i].cyc, j), g - a)]; if (b && v(i, a) + v(j, b) > best + 1) { best = v(i, a) + v(j, b); pick = [a, b]; } }
+        if (pick) { [n[i], n[j]] = pick; better = true; }
+      }
+    }
+    return { gain: sum(l.map((o, i) => v(i, n[i])), q => q) - now, moved: l.some((o, i) => o.n !== n[i]), trips: l.map((o, i) => ({ r: o.r, was: o.n, n: n[i] })) };
+  }
+  function tuneTrips(S, id) {
+    const p = planeById(S, id), b = p && bestTrips(S, p); if (!b) return no('This aircraft has no routes yet.');
+    for (const o of b.trips) p.rot.find(q => q.r === o.r.id).n = o.n; replan(S, p); dirty(S);
+    for (const o of b.trips) optimiseFares(S, o.r.id);
+    return ok(b);
+  }
+
   // What one aircraft could earn on a route each way: the best passenger type against the best freighter.
   function pays(S, a, b) {
     const x = X(S), d = dist(a, b), r = { id: 0, a, b, fare: defaultFare() }, gate = S.hubs[a] ? Math.max(1, gateCap(S, a) - departures(S, a)) : 90, out = {};
@@ -1226,7 +1274,7 @@
     presetCfg, defaultCfg, cfgUnits, cfgOk, onSale, newBuild, leasable, depositWeeks, leaseTerms, leaseAge, leadDays, bulk, routeCost, hubCost, facilityCost,
     debt, netWorth, airlineValue, creditScore, creditLimit, loanRate, loanRoom, overdraft, lastProfits, overheadWeekly, adBudget,
     whyNotFly, canOpen, openRoute, closeRoute, setFare, optimiseFares, gateCap, departures, room, assign, acquire, buyUsed, salePrice, disposePlane, buyoutPrice, buyout, buyouts, refitCost, refit, checkCost, checkDays, sendCheck,
-    openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, spare, fillRoutes, closed, news, goals,
+    openHub, upgradeHub, borrow, repay, campaignCost, campaign, setPolicy, projCost, startProject, hedgeCost, hedge, cycles, where, league, idealTypes, adviseTypes, adviseRoutes, spare, fillRoutes, earnings, bestTrips, tuneTrips, closed, news, goals,
     PERK, PERK_MAX, perk, xpNeed, levelCash, rankOf, perkOffer, pickPerk, claim, questXp, grade, gradeOf, contracts, progress, reached, medals, nextGoals, MEDAL_XP,
     question: S => live.question(S), answer: (S, i) => live.answer(S, i), trialOffer: S => live.trialOffer(S), startTrial: (S, id) => live.startTrial(S, id), endTrial: S => live.endTrial(S),
     onLicence: null, onRegion: null, onLand: null, onGoal: null, onLevel: null, onQuest: null, onWeek: null, onFlown: null, onWorld: null, onRival: null, onAsk: null, onStar: null, onTrial: null,
