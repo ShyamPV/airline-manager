@@ -20,6 +20,20 @@ const viewSwitch = names => seg('cards', [['cards', names[0]], ['list', names[1]
 const empty = (title, text, b) => `<div class="empty"><h2>${title}</h2><p>${text}</p>${b}</div>`;
 const chipRow = (name, list, cur) => `<div class="chips">${list.map(([v, l, n]) => `<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === cur}">${l}${n === undefined ? '' : `<small>${n}</small>`}</button>`).join('')}</div>`;
 
+// ---------- filters shared by routes and the hangar ----------
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const tally = l => { const m = new Map(); for (const k of l) m.set(k, (m.get(k) || 0) + 1); return m; };
+const loadOf = v => SIDE[v] ? v : 'all';
+const loadSeg = (name, cur, count) => seg(name, [['all', 'Both'], ['pax', SIDE.pax[0]], ['cargo', SIDE.cargo[0]]].map(([v, l]) => [v, `${l}<small>${count(v)}</small>`]), cur);
+// Aircraft types in one list, grouped by kind. You can pick a whole kind ("cat:wb") or one model.
+const KINDS = { prop: 'turboprops', rj: 'regional jets', nb: 'narrow-bodies', wb: 'wide-bodies', sst: 'supersonic jets', f: 'freighters' };
+const isType = (v, id) => !v || (v.startsWith('cat:') ? TYPE[id].cat === v.slice(4) : id === v);
+function typePick(name, count, cur) {
+  const ids = [...count.keys()], total = c => ids.reduce((n, id) => n + (TYPE[id].cat === c ? count.get(id) : 0), 0), opt = (v, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
+  if (cur && !cur.startsWith('cat:') && !count.has(cur)) { ids.push(cur); count.set(cur, 0); }
+  return `<select data-ch="${name}" aria-label="Aircraft type">${opt('', 'Any aircraft type')}${Object.keys(KINDS).filter(c => ids.some(id => TYPE[id].cat === c) || cur === 'cat:' + c).map(c => { const l = ids.filter(id => TYPE[id].cat === c); return `<optgroup label="${upFirst(KINDS[c])}">${l.length > 1 || cur === 'cat:' + c ? opt('cat:' + c, `All ${KINDS[c]} (${total(c)})`) : ''}${l.sort((a, b) => TYPE[a].name.localeCompare(TYPE[b].name, 'en', { numeric: true })).map(id => opt(id, `${esc(TYPE[id].name)} (${count.get(id)})`)).join('')}</optgroup>`; }).join('')}</select>`;
+}
+
 // ---------- routes: a wall of boarding passes ----------
 const seatsSold = (S, r) => { const q = Sim.perfOf(S, r.id); return q.cap.y || q.cap.j ? (q.cap.y * q.lf.y + q.cap.j * q.lf.j + q.cap.f * q.lf.f) / (q.cap.y + q.cap.j + q.cap.f) : q.lf.c; };
 const wk = (r, k) => r.last ? r.last[k] : 0;
@@ -33,13 +47,29 @@ function ticket(S, r) {
     <span class="tf"><span>${n ? `${many(n, 'trip')} a week` : 'Grounded'}</span><span>${n ? `${pct(lf)} full` : ''}</span></span>${meter(lf)}${g2 ? `<span class="tw2">${sideTag(g2.to)}${SIDE[g2.to][0]} would pay ${money(g2.gain)} more</span>` : ''}</span>
     <span class="ts">${gradeTag(g)}${flown(r) ? `${signed(r.last.profit)}<small>last week</small>` : '<small>First week</small>'}</span></button>${pin('route', r.id, name)}</div>`;
 }
+const ROUTES = { all: ['Any state', () => true], loss: ['Losing money', (S, r) => wk(r, 'profit') < 0], thin: ['Under 60% full', (S, r) => Sim.X(S).freq.get(r.id) > 0 && seatsSold(S, r) < 0.6], none: ['No aircraft', (S, r) => !Sim.X(S).on.get(r.id).length], swap: ['Worth switching', (S, r) => !!swapKnown(r)] };
+// What a route carries and which aircraft fly it, taken from the aircraft on it today
+function routeFilter(S) {
+  if (S.routes.length < 4) return { list: S.routes.slice(), bar: '', none: '', state: 'all' };
+  const V = ui.view, on = r => Sim.X(S).on.get(r.id), load = loadOf(V.rload), type = V.rtype && S.routes.some(r => on(r).some(o => isType(V.rtype, o.p.type))) ? V.rtype : '', hub = S.hubs[V.rhub] ? V.rhub : '', state = ROUTES[V.rstate] ? V.rstate : 'all', q = plain((V.rq || '').trim()), hubs = Object.keys(S.hubs);
+  const named = c => plain(AP[c].city).includes(q) || plain(AP[c].country).startsWith(q) || c.toLowerCase() === q;
+  const flies = (r, l, t) => (l === 'all' && !t) || on(r).some(o => (l === 'all' || sideOf(TYPE[o.p.type], o.p.cfg) === l) && isType(t, o.p.type));
+  const is = o => { const f = { load, type, hub, state, ...o }; return S.routes.filter(r => (!f.hub || r.a === f.hub || r.b === f.hub) && (!q || named(r.a) || named(r.b)) && flies(r, f.load, f.type) && ROUTES[f.state][1](S, r)); }, list = is({}), some = load !== 'all' || type || hub || q || state !== 'all';
+  const kinds = tally(is({ type: '' }).flatMap(r => [...new Set(on(r).filter(o => load === 'all' || sideOf(TYPE[o.p.type], o.p.cfg) === load).map(o => o.p.type))])), sort = TICKET_SORT[V.ticket] ? V.ticket : 'profit';
+  return { list, state, sort, bar: `<div class="sifts"><div class="sift">${loadSeg('rload', load, l => is({ load: l }).length)}${typePick('rtype', kinds, type)}${hubs.length > 1 ? `<select data-ch="rhub" aria-label="Hub"><option value="">Any hub</option>${hubs.map(c => `<option value="${c}"${c === hub ? ' selected' : ''}>${esc(city(c))} (${is({ hub: c }).length})</option>`).join('')}</select>` : ''}<input type="text" data-in="rq" value="${esc(V.rq || '')}" placeholder="City or country" aria-label="Find a route by city or country" autocomplete="off" spellcheck="false"></div>
+    <div class="sift">${chipRow('rstate', Object.entries(ROUTES).map(([v, o]) => [v, o[0], is({ state: v }).length]).filter(c => c[0] === 'all' || c[2] || c[0] === state), state)}${some && list.length ? `<span class="told">${money(Sim.sum(list, r => wk(r, 'profit')), true)} last week</span>` : ''}${ui.prefs.cards && state !== 'swap' ? `<label class="sorter"><span>Sort by</span><select data-ch="ticketsort" aria-label="Sort routes by">${Object.entries(TICKET_SORT).map(([v, l]) => `<option value="${v}"${v === sort ? ' selected' : ''}>${l[0]}</option>`).join('')}</select></label>` : ''}</div></div>`,
+    none: list.length ? '' : empty('No routes match', 'Try another filter.', btn('Show every route', 'allroutes')) };
+}
+act.rload = d => { ui.view.rload = d.v; }; act.rstate = d => { ui.view.rstate = d.v; }; act.allroutes = () => { for (const k of ['rload', 'rtype', 'rhub', 'rstate', 'rq']) delete ui.view[k]; };
+input.rtype = v => { ui.view.rtype = v; }; input.rhub = v => { ui.view.rhub = v; }; input.rq = v => { ui.view.rq = v; }; input.ticketsort = v => { ui.view.ticket = v; };
 pageView.routes = S => {
   if (!S.routes.length) return sceneHead('routes', 'Routes') + empty('No boarding passes yet', 'Every route you open is printed as a ticket and graded each Monday. Pick a city on the globe to print your first.', btn('Open a route', 'newroute', {}, { cls: 'main', icon: 'route' }));
   const x = Sim.X(S), tot = Sim.sum(S.routes, r => wk(r, 'profit')), lose = S.routes.filter(r => wk(r, 'profit') < 0).length;
   let h = sceneHead('routes', 'Routes', `${many(S.routes.length, 'route')} made ${money(tot)} last week${lose ? `. ${many(lose, 'route')} lost money` : ''}.`, btn('Best fares everywhere', 'allfares', {}, { icon: 'tags' }) + viewSwitch(['Tickets', 'List']));
+  const F = routeFilter(S); h += F.bar + F.none; if (F.none) return h;
   if (ui.prefs.cards) {
-    const swaps = S.routes.filter(swapKnown), k = ui.view.ticket === 'swap' ? swaps.length ? 'swap' : 'profit' : ui.view.ticket || 'profit', cap = ui.more.tickets ? 1e9 : 36, list = k === 'swap' ? swaps.sort((p, q) => swapKnown(q).gain - swapKnown(p).gain) : S.routes.slice().sort(TICKET_SORT[k][1]);
-    return h + chipRow('ticketsort', Object.entries(TICKET_SORT).map(([v, l]) => [v, l[0]]).concat(swaps.length ? [['swap', 'Worth switching', swaps.length]] : []), k) + `<div class="tickets">${list.slice(0, cap).map(r => ticket(S, r)).join('')}</div>${showAll('tickets', list.length, 36)}`;
+    const cap = ui.more.tickets ? 1e9 : 36, list = F.state === 'swap' ? F.list.sort((p, q) => swapKnown(q).gain - swapKnown(p).gain) : F.list.sort(TICKET_SORT[F.sort || 'profit'][1]);
+    return h + `<div class="tickets">${list.slice(0, cap).map(r => ticket(S, r)).join('')}</div>${showAll('tickets', list.length, 36)}`;
   }
   return h + table('routes', [
     { k: 'grade', h: 'Grade', v: r => -'SABCD'.indexOf(Sim.grade(S, r) || 'D'), c: r => gradeTag(Sim.grade(S, r)) },
@@ -50,24 +80,26 @@ pageView.routes = S => {
     { k: 'rev', h: 'Revenue', r: 1, v: r => wk(r, 'rev'), c: r => flown(r) ? money(r.last.rev) : '<span class="mute">New</span>', tip: 'Last week' },
     { k: 'profit', h: 'Profit', r: 1, v: r => wk(r, 'profit'), c: r => flown(r) ? signed(r.last.profit) : '', tip: 'Last week, after flight costs and leases' },
     { k: 'trend', h: 'Last 26 weeks', c: r => bars(r.hist) },
-  ], S.routes, { id: r => r.id, row: 'route', cls: r => ui.sel && ui.sel.kind === 'route' && ui.sel.id === r.id ? 'on' : '' });
+  ], F.list, { id: r => r.id, row: 'route', cls: r => ui.sel && ui.sel.kind === 'route' && ui.sel.id === r.id ? 'on' : '' });
 };
-act.ticketsort = d => { ui.view.ticket = d.v; };
 act.allfares = () => { const S = ui.S; for (const r of S.routes) if (Sim.planesOn(S, r.id).length) r.fare = Sim.bestFares(S, r, Sim.assignsOf(S, r.id)); Sim.dirty(S); Sound.pay(); toast('Fares updated on every route.', 'good'); };
 
 // ---------- the hangar ----------
 const bayArt = t => `<span class="art" style="--w:${Math.round(38 + 56 * Math.min(1, t.art.L / 76))}%">${planePic(t)}</span>`;
 function planeStatus(S, p) { if (p.check) return ['care', `${AWAY[p.check.kind] || 'In the workshop'} until ${when(S, p.check.until)}`]; if (!p.rot.length) return ['idle', 'Idle. Give it a route']; const w = Sim.where(S, p); return w.a ? ['fly', `Flying ${w.a} to ${w.b}`] : ['ground', `At the gate in ${city(w.at)}`]; }
-const BAYS = { all: ['All', () => true], cargo: ['Cargo', (S, p) => Sim.mainDeck(TYPE[p.type], p.cfg)], idle: ['Idle', (S, p) => !p.rot.length && !p.check], care: ['Worn', (S, p) => p.cond < 0.6 || !!p.check], loss: ['Losing money', (S, p) => p.last && p.last.profit < 0] };
-// Owned or leased works together with the filters beside it, in both views
+const BAYS = { all: ['All', () => true], idle: ['Idle', (S, p) => !p.rot.length && !p.check], care: ['Worn', (S, p) => p.cond < 0.6 || !!p.check], loss: ['Losing money', (S, p) => p.last && p.last.profit < 0] };
+// All of these work together, in both views
 const HELD = { all: ['All', () => true], owned: ['Owned', p => p.own === 'owned'], lease: ['Leased', p => p.own === 'lease'] };
 function fleetFilter(S) {
-  const k = BAYS[ui.view.bay] ? ui.view.bay : 'all', own = HELD[ui.view.own] ? ui.view.own : 'all', is = (o, b) => S.planes.filter(p => HELD[o][1](p) && BAYS[b][1](S, p)), list = is(own, k);
-  const sum = f => list.reduce((n, p) => n + f(p), 0), told = !list.length ? '' : own === 'owned' ? `Worth ${money(sum(p => Sim.planeValue(S, p)))}` : own === 'lease' ? `Leases cost ${money(sum(p => p.rate))} a week` : '';
-  const none = own === 'owned' && !is('owned', 'all').length ? ['You don\'t own any aircraft yet', 'Everything you fly is leased. Buy one in the showroom, or open a leased aircraft to buy it out.'] : own === 'lease' && !is('lease', 'all').length ? ['Nothing is leased', 'You own every aircraft you fly.'] : ['No aircraft match', 'Try another filter.'];
-  return { list, bar: `<div class="sift">${seg('held', Object.entries(HELD).map(([v, h]) => [v, `${h[0]}<small>${is(v, k).length}</small>`]), own)}${chipRow('bay', Object.entries(BAYS).map(([v, b]) => [v, v === 'all' ? 'Any state' : b[0], is(own, v).length]).filter(c => c[0] === 'all' || c[2] || c[0] === k), k)}${told ? `<span class="told">${told}</span>` : ''}</div>`, none: list.length || !S.planes.length ? '' : empty(none[0], none[1], btn('Show every aircraft', 'held', { v: 'all', all: 1 })) };
+  const V = ui.view, bay = BAYS[V.bay] ? V.bay : 'all', own = HELD[V.own] ? V.own : 'all', load = loadOf(V.load), type = V.type && S.planes.some(p => isType(V.type, p.type)) ? V.type : '';
+  const is = o => { const f = { bay, own, load, type, ...o }; return S.planes.filter(p => HELD[f.own][1](p) && BAYS[f.bay][1](S, p) && (f.load === 'all' || sideOf(TYPE[p.type], p.cfg) === f.load) && isType(f.type, p.type)); }, list = is({});
+  const sum = f => list.reduce((n, p) => n + f(p), 0), told = !list.length ? '' : own === 'owned' ? `Worth ${money(sum(p => Sim.planeValue(S, p)))}` : own === 'lease' ? `Leases cost ${money(sum(p => p.rate))} a week` : bay !== 'all' || load !== 'all' || type ? `${money(sum(p => p.last ? p.last.profit : 0), true)} last week` : '';
+  const none = own !== 'all' && !S.planes.some(HELD[own][1]) ? own === 'owned' ? ['You don\'t own any aircraft yet', 'Everything you fly is leased. Buy one in the showroom, or open a leased aircraft to buy it out.'] : ['Nothing is leased', 'You own every aircraft you fly.'] : ['No aircraft match', 'Try another filter.'];
+  return { list, bar: `<div class="sifts"><div class="sift">${seg('held', Object.entries(HELD).map(([v, h]) => [v, `${h[0]}<small>${is({ own: v }).length}</small>`]), own)}${loadSeg('load', load, l => is({ load: l }).length)}${typePick('ftype', tally(is({ type: '' }).map(p => p.type)), type)}</div>
+    <div class="sift">${chipRow('bay', Object.entries(BAYS).map(([v, b]) => [v, v === 'all' ? 'Any state' : b[0], is({ bay: v }).length]).filter(c => c[0] === 'all' || c[2] || c[0] === bay), bay)}${told ? `<span class="told">${told}</span>` : ''}</div></div>`, none: list.length || !S.planes.length ? '' : empty(none[0], none[1], btn('Show every aircraft', 'held', { v: 'all', all: 1 })) };
 }
-act.held = d => { ui.view.own = d.v; if (d.all) ui.view.bay = 'all'; };
+act.held = d => { ui.view.own = d.v; if (d.all) for (const k of ['bay', 'load', 'type']) delete ui.view[k]; };
+act.load = d => { ui.view.load = d.v; }; input.ftype = v => { ui.view.type = v; };
 pageView.fleet = S => {
   if (!S.planes.length && !S.orders.length) return sceneHead('fleet', 'Hangar') + empty('An empty hangar', 'Lease an aircraft to fly today, or order a new one and watch for the delivery.', btn('Visit the showroom', 'page', { v: 'shop' }, { cls: 'main', icon: 'plane' }));
   let h = sceneHead('fleet', 'Hangar', `${many(S.planes.length, 'aircraft', 'aircraft')} in your colours${S.orders.length ? `, ${S.orders.length} on the way` : ''}.`, btn('Get another', 'page', { v: 'shop' }, { cls: 'main', icon: 'plus' }) + viewSwitch(['Bays', 'List']));

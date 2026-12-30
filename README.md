@@ -44,7 +44,7 @@ The world doesn't stand still:
 Things that matter:
 
 - **Range and runways.** A big jet can't use a short runway, and a small one can't cross an ocean.
-- **The right size.** A half-empty wide-body loses money on a route where a turboprop does well. In the Showroom, **Ideal for you** shows only aircraft that suit your hub or one of your routes and that you can pay for today. In the Hangar you can show only the aircraft you own or only the ones you lease.
+- **The right size.** A half-empty wide-body loses money on a route where a turboprop does well. In the Showroom, **Ideal for you** shows only aircraft that suit your hub or one of your routes and that you can pay for today. In the Hangar you can filter by owned or leased, passengers or cargo, aircraft type and state. Routes has the same filters, plus hub and city.
 - **Hubs.** Passengers change planes at your hubs, so routes help each other.
 - **Awareness and reputation.** People book airlines they know and trust. See HQ for service, pay, maintenance and advertising.
 - **Condition.** Worn aircraft run late and get cancelled. Heavy checks fix that.

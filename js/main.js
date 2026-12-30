@@ -52,7 +52,7 @@ act.start = () => {
 };
 act.resume = () => { const S = savedGame(); if (S) begin(S); else toast('That save could not be opened.', 'no'); };
 function begin(S) {
-  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view.hub = S.home; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
+  ui.S = S; ui.back = ui.peek = null; ui.sel = null; ui.plan = null; ui.page = 'map'; ui.speed = 0; ui.last = 1; ui.cache = {}; ui.toasts = []; ui.moments = []; ui.shown = S.cash; ui.seen = S.news.length ? S.news[0].id : 0; ui.read = ui.seen; ui.from = S.home; ui.told = false; ui.view = { hub: S.home }; ui.askNow = !!S.ask && ui.prefs.ask !== false; ui.trialSeen = -1;
   $('#app').className = 'play'; GameMap.opt.plain = false; morph($('#setup'), ''); morph($('#hero'), ''); GameMap.opt.idle = false; GameMap.opt.open = null; GameMap.state = S; GameMap.opt.night = ui.prefs.night; GameMap.opt.rivals = ui.prefs.rivals; paint(S.livery); GameMap.setMode(ui.prefs.globe ? 'globe' : 'flat'); GameMap.focus(S.home, 1.4, 1200); ui.dirty = true;
 }
 function openSetup() {
